@@ -27,7 +27,7 @@ const storage = {
 const exportsObject = {};
 vm.runInNewContext(source, {
   exports: exportsObject,
-  require: () => ({ default: storage }),
+  require: () => ({ __esModule: true, default: storage }),
 });
 (async () => {
   const {

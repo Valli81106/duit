@@ -105,7 +105,7 @@ export default function WelcomeScreen() {
   const [eventColor, setEventColor] = useState(EVENT_COLORS[0]);
   const [addingEvent, setAddingEvent] = useState(false);
   const writeQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const step = data.step;
   const update = (patch: Partial<OnboardingData>) =>
     setData((previous) => ({ ...previous, ...patch }));

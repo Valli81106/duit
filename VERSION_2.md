@@ -32,3 +32,7 @@ TypeScript checks, Android production bundle export, and the storage regression 
 The public Expo tunnel timed out twice in this environment. Use `npm run preview` for the same-Wi-Fi QR; `npx expo start --go --tunnel` can be retried when the tunnel provider is reachable. Keep the server running while previewing. The project is on Expo SDK 54 and needs a compatible Expo Go client.
 
 Dependency audit currently reports 52 advisories, including critical transitive dependencies `cross-spawn`, `shell-quote`, and `tar`. These require a separate dependency maintenance pass; no blanket or breaking `npm audit fix --force` was applied. Expo CLI also recommends SDK-compatible patch updates for Expo, constants, font, and router. The app has not been declared security-audited or ready for public release.
+
+## SDK 59 upgrade
+
+Upgraded Expo to SDK 59, React Native to 0.89, React to 19.3, and aligned Expo/native dependencies with the SDK compatibility list. Updated ScrollView ref typing, tab icon color handling, and the image picker media-type option. Updated the storage test mock for TypeScript 6 module interoperability. SDK dependency check, TypeScript, storage regression checks, and Android export pass. Preview runs on the same-Wi-Fi address shown by Expo CLI. Earlier SDK 54 compatibility notes above describe the original implementation and are superseded by this upgrade.

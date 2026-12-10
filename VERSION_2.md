@@ -36,3 +36,7 @@ Dependency audit currently reports 52 advisories, including critical transitive 
 ## SDK 59 upgrade
 
 Upgraded Expo to SDK 59, React Native to 0.89, React to 19.3, and aligned Expo/native dependencies with the SDK compatibility list. Updated ScrollView ref typing, tab icon color handling, and the image picker media-type option. Updated the storage test mock for TypeScript 6 module interoperability. SDK dependency check, TypeScript, storage regression checks, and Android export pass. Preview runs on the same-Wi-Fi address shown by Expo CLI. Earlier SDK 54 compatibility notes above describe the original implementation and are superseded by this upgrade.
+
+## SDK 58 Expo Go preview
+
+Downgraded the project from SDK 59 to SDK 58 to match the user's installed Play Store Expo Go client. All supported dependencies are aligned with SDK 58's bundled compatibility list, including React Native 0.88.2. The SDK 59 note above is historical; SDK 58 is now the active target. TypeScript, storage regression checks, and dependency compatibility checks pass.

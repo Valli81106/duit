@@ -2,61 +2,52 @@
   "expo": {
     "name": "Duit",
     "slug": "duit",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/branding/icon.png",
     "scheme": "duit",
     "userInterfaceStyle": "automatic",
-
     "ios": {
       "bundleIdentifier": "com.valli.duit",
       "buildNumber": "1",
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/branding/icon.png"
     },
-
     "android": {
       "package": "com.valli.duit",
       "versionCode": 1,
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundColor": "#FFFFFF"
+        "foregroundImage": "./assets/branding/icon.png",
+        "backgroundColor": "#2000C9"
       }
     },
-
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/branding/icon.png"
     },
-
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1A00CC",
-          "android": {
-            "image": "./assets/images/splash-icon.png",
-            "imageWidth": 76
-          }
+          "backgroundColor": "#0892FF",
+          "image": "./assets/branding/icon.png",
+          "imageWidth": 150
         }
       ],
       "expo-font",
       "expo-web-browser"
     ],
-
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
-
     "extra": {
       "router": {},
       "eas": {
         "projectId": "e0d9b3fd-70d7-4880-9c08-db2506e4d64c"
       }
     },
-
     "owner": "valli127"
   }
 }

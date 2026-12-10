@@ -36,6 +36,20 @@ const TITLES = [
   "",
   "",
 ];
+function DeveloperSkip({ disabled = false }: { disabled?: boolean }) {
+  if (!__DEV__) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Skip onboarding for developer review"
+      disabled={disabled}
+      onPress={() => router.replace("/(tabs)/home")}
+      style={styles.developerSkip}
+    >
+      <Text style={styles.developerSkipText}>Developer · Skip onboarding →</Text>
+    </Pressable>
+  );
+}
 function Pill({
   children,
   onPress,
@@ -121,7 +135,10 @@ export default function WelcomeScreen() {
     setLoadFailed(false);
     try {
       const saved = await loadDraft();
-      setData({ ...saved, step: Math.min(5, Math.max(0, saved.step)) });
+      setData({
+        ...saved,
+        step: __DEV__ ? 0 : Math.min(5, Math.max(0, saved.step)),
+      });
       setReady(true);
     } catch {
       setLoadFailed(true);
@@ -268,6 +285,7 @@ export default function WelcomeScreen() {
             <Pill light onPress={next} disabled={busy}>
               Get Started
             </Pill>
+            <DeveloperSkip disabled={busy} />
           </View>
         </SafeAreaView>
       </GradientBackground>
@@ -299,6 +317,7 @@ export default function WelcomeScreen() {
             >
               ←
             </Pill>
+            <DeveloperSkip disabled={busy} />
             <Text style={styles.title}>{title}</Text>
             {step === 1 && (
               <View style={styles.nameFields}>
@@ -574,6 +593,18 @@ export default function WelcomeScreen() {
   );
 }
 const styles = StyleSheet.create({
+  developerSkip: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignSelf: "flex-end",
+    marginTop: 8,
+  },
+  developerSkipText: {
+    color: "#080808",
+    fontFamily: "DMSans_400Regular",
+    fontSize: 13,
+    textDecorationLine: "underline",
+  },
   safe: { flex: 1 },
   loading: {
     flex: 1,

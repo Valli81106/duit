@@ -11,7 +11,8 @@ export default function Index() {
     let active = true;
     const timer = setTimeout(async () => {
       try {
-        const done = await hasOnboarded();
+        // Keep the onboarding visible while reviewing designs in Expo Go.
+        const done = __DEV__ ? false : await hasOnboarded();
         if (!active) return;
         Animated.timing(opacity, {
           toValue: 0,

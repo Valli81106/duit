@@ -40,3 +40,7 @@ Upgraded Expo to SDK 59, React Native to 0.89, React to 19.3, and aligned Expo/n
 ## SDK 58 Expo Go preview
 
 Downgraded the project from SDK 59 to SDK 58 to match the user's installed Play Store Expo Go client. All supported dependencies are aligned with SDK 58's bundled compatibility list, including React Native 0.88.2. The SDK 59 note above is historical; SDK 58 is now the active target. TypeScript, storage regression checks, and dependency compatibility checks pass.
+
+## Developer onboarding review
+
+Development mode (including this Expo Go preview) starts at welcome after the splash, retaining saved answers while resetting the review to its first step. A development-only Skip onboarding control on welcome and question screens opens home without marking setup complete. Release builds retain the normal completion check: new users onboard once, and completed users go home on subsequent launches. The skip control is absent in release builds.

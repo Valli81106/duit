@@ -2,6 +2,7 @@ import { randomUUID } from "../../utils/id";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -39,6 +40,18 @@ import { EventSheet } from "../../journal/EventSheet";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export default function CalendarScreen() {
   const cloud = useCloud();
+  const [today, setToday] = useState(dayString);
+  useEffect(() => {
+    const refresh = () => setToday(dayString());
+    const timer = setInterval(refresh, 30000);
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      listener.remove();
+    };
+  }, []);
   const [month, setMonth] = useState(() => dayString().slice(0, 7)),
     [selected, setSelected] = useState(() => dayString()),
     [logs, setLogs] = useState<Journal[]>([]),
@@ -109,7 +122,18 @@ export default function CalendarScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.label}>Kalendar</Text>
+          <View style={styles.topBar}>
+            <Text style={styles.label}>Kalendar</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add calendar event"
+              disabled={loading || !!error || !cloud.ready}
+              onPress={() => setEditor({ event: null, day: selected })}
+              style={styles.plus}
+            >
+              <Plus size={28} color="black" strokeWidth={2.5} />
+            </Pressable>
+          </View>
           <View style={styles.monthHeader}>
             <Pressable
               accessibilityRole="button"
@@ -139,15 +163,6 @@ export default function CalendarScreen() {
             >
               <ChevronRight size={15} color="white" />
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add calendar event"
-              disabled={loading || !!error || !cloud.ready}
-              onPress={() => setEditor({ event: null, day: selected })}
-              style={styles.plus}
-            >
-              <Plus size={17} color="black" />
-            </Pressable>
           </View>
           <BackupControl />
           <View style={styles.grid}>
@@ -165,22 +180,25 @@ export default function CalendarScreen() {
                 );
               const photo = logMap.get(day)?.photos[0],
                 dayEvents = events.filter((event) => event.day === day),
-                isSelected = day === selected;
+                isSelected = day === selected,
+                isToday = day === today;
               return (
                 <View key={day} style={styles.cell}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${day}${photo ? ", has photos" : ""}${dayEvents.length ? `, ${dayEvents.length} events` : ""}`}
+                    accessibilityLabel={`${day}${isToday ? ", today" : ""}${photo ? ", has photos" : ""}${dayEvents.length ? `, ${dayEvents.length} events` : ""}`}
                     accessibilityState={{ selected: isSelected }}
                     onPress={() => setSelected(day)}
                     style={[
                       styles.date,
                       {
-                        backgroundColor: isSelected ? palette.pink : "#D9D9D9",
-                        borderColor:
-                          dayEvents[0]?.color ??
-                          (isSelected ? JOURNAL_BLUE : "transparent"),
-                        borderWidth: dayEvents.length ? 3 : isSelected ? 1 : 0,
+                        backgroundColor: dayEvents[0]?.color ?? "#D9D9D9",
+                        borderColor: isToday
+                          ? palette.pink
+                          : isSelected
+                            ? JOURNAL_BLUE
+                            : "transparent",
+                        borderWidth: isToday ? 3 : isSelected ? 2 : 0,
                       },
                     ]}
                   >
@@ -191,9 +209,16 @@ export default function CalendarScreen() {
                         thumbnail
                       />
                     )}
-                    <Text style={[styles.dayNumber, photo && styles.photoDay]}>
-                      {dayDate(day).getDate()}
-                    </Text>
+                    {!photo && (
+                      <Text
+                        style={[
+                          styles.dayNumber,
+                          dayEvents.length > 0 && { color: "white" },
+                        ]}
+                      >
+                        {dayDate(day).getDate()}
+                      </Text>
+                    )}
                   </Pressable>
                   {dayEvents.length > 1 && (
                     <View style={styles.eventDots}>
@@ -292,12 +317,12 @@ export default function CalendarScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingTop: 20, paddingHorizontal: 22, paddingBottom: 135 },
+  topBar: { minHeight: 52, justifyContent: "center", marginBottom: 18 },
   label: {
     fontFamily: "DMSans_400Regular",
     fontSize: 14,
     color: "white",
     textAlign: "center",
-    marginBottom: 24,
   },
   monthHeader: {
     flexDirection: "row",
@@ -322,7 +347,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 2,
   },
-  plus: { position: "absolute", right: 0, padding: 10 },
+  plus: {
+    position: "absolute",
+    right: -6,
+    top: 0,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: palette.pink,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 34 },
   weekCell: {
     width: `${100 / 7}%`,
@@ -352,16 +387,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#D9D9D9",
   },
   dayNumber: { fontFamily: "DMSans_400Regular", fontSize: 16 },
-  photoDay: {
-    position: "absolute",
-    bottom: 0,
-    right: 2,
-    fontSize: 11,
-    color: "white",
-    backgroundColor: "#0006",
-    paddingHorizontal: 2,
-    borderRadius: 4,
-  },
   eventDots: { flexDirection: "row", gap: 2, position: "absolute", bottom: 0 },
   dot: { width: 4, height: 4, borderRadius: 3 },
   section: { marginTop: 36, paddingHorizontal: 12 },

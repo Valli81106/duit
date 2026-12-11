@@ -1,6 +1,7 @@
 import React from "react";
-import { View } from "react-native";
-import { Tabs, usePathname } from "expo-router";
+import { Text, View, useWindowDimensions } from "react-native";
+import { GlassTabBackground } from "../../components/GlassTabBackground";
+import { Tabs } from "expo-router";
 import BookOpen from "lucide-react-native/icons/book-open";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import House from "lucide-react-native/icons/house";
@@ -10,54 +11,74 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 function TabSymbol({
   icon: Icon,
   focused,
-  activeColor,
+  label,
 }: {
   icon: LucideIcon;
   focused: boolean;
-  activeColor: string;
+  label: string;
 }) {
   return (
     <View
       style={{
-        width: 70,
-        height: 48,
+        width: "100%",
+        maxWidth: 86,
+        height: 56,
         borderRadius: 28,
-        backgroundColor: focused ? activeColor : "transparent",
+        backgroundColor: focused ? "rgba(255,255,255,0.65)" : "transparent",
+        borderWidth: 1,
+        borderColor: focused ? "rgba(255,255,255,0.8)" : "transparent",
+        gap: 2,
         alignItems: "center",
         justifyContent: "center",
       }}
     >
       <Icon
-        size={28}
-        color="black"
-        fill={Icon === House && focused ? "black" : "none"}
+        size={24}
+        color={focused ? "#000DFF" : "#182740"}
+        fill={Icon === House && focused ? "#000DFF" : "none"}
       />
+      <Text
+        style={{
+          fontFamily: focused ? "DMSans_700Bold" : "DMSans_500Medium",
+          fontSize: 10,
+          color: focused ? "#000DFF" : "#182740",
+        }}
+      >
+        {label}
+      </Text>
     </View>
   );
 }
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  const isLog = usePathname().endsWith("/log");
-  const activeColor = isLog ? "#A48BEA" : "#91D0FF";
+  const { width } = useWindowDimensions();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,
+        tabBarHideOnKeyboard: true,
+        tabBarBackground: () => <GlassTabBackground />,
+        tabBarIconStyle: { width: "100%", height: 56 },
+        tabBarItemStyle: { borderRadius: 30 },
         tabBarActiveTintColor: "#000",
         tabBarInactiveTintColor: "#000",
         tabBarStyle: {
           position: "absolute",
-          bottom: Math.max(insets.bottom, 18),
-          marginHorizontal: 64,
-          height: 54,
-          paddingTop: 3,
-          paddingBottom: 3,
-          paddingHorizontal: 3,
-          borderRadius: 32,
-          backgroundColor: isLog ? "#D4A1E6" : "#BEE4FF",
+          bottom: Math.max(insets.bottom, 16),
+          marginHorizontal: Math.max(16, (width - 380) / 2),
+          height: 68,
+          paddingTop: 6,
+          paddingBottom: 6,
+          paddingHorizontal: 6,
+          borderRadius: 36,
+          backgroundColor: "transparent",
           borderTopWidth: 0,
-          elevation: 0,
+          shadowColor: "#243960",
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.16,
+          shadowRadius: 18,
+          elevation: 6,
         },
       }}
     >
@@ -67,11 +88,7 @@ export default function TabsLayout() {
           title: "Home",
           tabBarAccessibilityLabel: "Home",
           tabBarIcon: ({ focused }) => (
-            <TabSymbol
-              icon={House}
-              focused={focused}
-              activeColor={activeColor}
-            />
+            <TabSymbol icon={House} focused={focused} label="Home" />
           ),
         }}
       />
@@ -81,7 +98,7 @@ export default function TabsLayout() {
           title: "Calendar",
           tabBarAccessibilityLabel: "Calendar",
           tabBarIcon: ({ focused }) => (
-            <TabSymbol icon={CalendarDays} focused={focused} activeColor={activeColor} />
+            <TabSymbol icon={CalendarDays} focused={focused} label="Calendar" />
           ),
         }}
       />
@@ -91,7 +108,7 @@ export default function TabsLayout() {
           title: "Logs",
           tabBarAccessibilityLabel: "Logs",
           tabBarIcon: ({ focused }) => (
-            <TabSymbol icon={BookOpen} focused={focused} activeColor={activeColor} />
+            <TabSymbol icon={BookOpen} focused={focused} label="Logs" />
           ),
         }}
       />
@@ -101,7 +118,7 @@ export default function TabsLayout() {
           title: "Profile",
           tabBarAccessibilityLabel: "Profile",
           tabBarIcon: ({ focused }) => (
-            <TabSymbol icon={UserRound} focused={focused} activeColor={activeColor} />
+            <TabSymbol icon={UserRound} focused={focused} label="Profile" />
           ),
         }}
       />

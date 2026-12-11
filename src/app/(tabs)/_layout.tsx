@@ -1,45 +1,59 @@
-import { Feather, Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { Tabs } from "expo-router";
 import React from "react";
-
+import { View } from "react-native";
+import { Tabs } from "expo-router";
+import BookOpen from "lucide-react-native/icons/book-open";
+import CalendarDays from "lucide-react-native/icons/calendar-days";
+import House from "lucide-react-native/icons/house";
+import UserRound from "lucide-react-native/icons/user-round";
+import type { LucideIcon } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+function TabSymbol({
+  icon: Icon,
+  focused,
+}: {
+  icon: LucideIcon;
+  focused: boolean;
+}) {
+  return (
+    <View
+      style={{
+        width: 70,
+        height: 48,
+        borderRadius: 28,
+        backgroundColor: focused ? "#91D0FF" : "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Icon
+        size={28}
+        color="black"
+        fill={Icon === House && focused ? "black" : "none"}
+      />
+    </View>
+  );
+}
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-
+        tabBarShowLabel: false,
+        tabBarActiveTintColor: "#000",
+        tabBarInactiveTintColor: "#000",
         tabBarStyle: {
           position: "absolute",
-          left: 16,
-          right: 16,
-          bottom: 18, // space from bottom
-          height: 65,
-
-          borderRadius: 22, // rounded corners
-          paddingTop: 8,
-          paddingBottom: 8,
-
-          backgroundColor: "#fff",
-
-          borderTopWidth: 0, // removes default top border
-
-          elevation: 8, // android shadow
-          shadowColor: "#000", // ios shadow
-          shadowOpacity: 0.08,
-          shadowRadius: 10,
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-        },
-
-        tabBarActiveTintColor: "#1A00CC",
-        tabBarInactiveTintColor: "#999",
-
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: "500",
-          marginBottom: 4,
+          bottom: Math.max(insets.bottom, 18),
+          marginHorizontal: 64,
+          height: 54,
+          paddingTop: 3,
+          paddingBottom: 3,
+          paddingHorizontal: 3,
+          borderRadius: 32,
+          backgroundColor: "#BEE4FF",
+          borderTopWidth: 0,
+          elevation: 0,
         },
       }}
     >
@@ -47,45 +61,43 @@ export default function TabsLayout() {
         name="home"
         options={{
           title: "Home",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="home" size={size} color={typeof color === "string" ? color : "#999"} />
+          tabBarAccessibilityLabel: "Home",
+          tabBarIcon: ({ focused }) => (
+            <TabSymbol icon={House} focused={focused} />
           ),
         }}
       />
-
+      <Tabs.Screen
+        name="calendar"
+        options={{
+          title: "Calendar",
+          tabBarAccessibilityLabel: "Calendar",
+          tabBarIcon: ({ focused }) => (
+            <TabSymbol icon={CalendarDays} focused={focused} />
+          ),
+        }}
+      />
       <Tabs.Screen
         name="log"
         options={{
-          title: "Log",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="book-open" size={size} color={typeof color === "string" ? color : "#999"} />
+          title: "Logs",
+          tabBarAccessibilityLabel: "Logs",
+          tabBarIcon: ({ focused }) => (
+            <TabSymbol icon={BookOpen} focused={focused} />
           ),
         }}
       />
-
-      <Tabs.Screen
-        name="todo"
-        options={{
-          title: "Tasks",
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons
-              name="check-circle-outline"
-              size={size}
-              color={typeof color === "string" ? color : "#999"}
-            />
-          ),
-        }}
-      />
-
       <Tabs.Screen
         name="profile"
         options={{
           title: "Profile",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-outline" size={size} color={typeof color === "string" ? color : "#999"} />
+          tabBarAccessibilityLabel: "Profile",
+          tabBarIcon: ({ focused }) => (
+            <TabSymbol icon={UserRound} focused={focused} />
           ),
         }}
       />
+      <Tabs.Screen name="todo" options={{ href: null }} />
     </Tabs>
   );
 }

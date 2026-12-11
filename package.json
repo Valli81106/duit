@@ -11,7 +11,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test:storage": "node tests/onboarding-storage.cjs",
-    "preview": "expo start --go --lan"
+    "preview": "expo start --go --lan",
+    "test:daily": "node tests/daily-state.cjs"
   },
   "dependencies": {
     "@expo-google-fonts/dm-sans": "^0.4.2",
@@ -36,6 +37,7 @@
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
+    "lucide-react-native": "^1.90.0",
     "nativewind": "^4.2.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",

@@ -1,775 +1,569 @@
-import { useFocusEffect } from "expo-router";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-    Dimensions,
-    Modal,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  AppState,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
-import Svg, { Circle } from "react-native-svg";
-import { getEvents, saveEvent } from "../../storage/events";
-import { getGoals } from "../../storage/goals";
+import { useFocusEffect } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import Plus from "lucide-react-native/icons/plus";
+import Circle from "lucide-react-native/icons/circle";
+import CircleCheck from "lucide-react-native/icons/circle-check";
+import Svg, { Circle as SvgCircle } from "react-native-svg";
+import { LinearGradient } from "expo-linear-gradient";
 import { getName } from "../../storage/onboarding";
-import { getTasks, saveTasks, Task } from "../../storage/tasks";
-import { CalendarEvent } from "../../types";
-
-const PRIMARY = "#1A00CC";
-const BG = "#F5F3EE";
-const SCREEN_W = Dimensions.get("window").width;
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-const EVENT_COLORS = [
-  { hex: "#E24B4A" },
-  { hex: "#378ADD" },
-  { hex: "#1D9E75" },
-  { hex: "#EF9F27" },
-  { hex: "#D4537E" },
-  { hex: "#7F77DD" },
-  { hex: "#639922" },
-  { hex: "#D85A30" },
-];
-
-function getDaysInMonth(month: number, year: number) {
-  return new Date(year, month, 0).getDate();
-}
-
-function getFirstDayOffset(month: number, year: number) {
-  const day = new Date(year, month - 1, 1).getDay();
-  return day === 0 ? 6 : day - 1;
-}
-
-function getDayName(date: Date) {
-  return [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ][date.getDay()];
-}
-
-function getMonthName(date: Date) {
-  return MONTHS[date.getMonth()];
-}
-
-/* REAL circular progress */
-function PieChart({ percent }: { percent: number }) {
-  const size = 74;
-  const strokeWidth = 7;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = radius * 2 * Math.PI;
-
-  const progress = Math.min(Math.max(percent, 0), 100);
-  const strokeDashoffset = circumference - (circumference * progress) / 100;
-
+import {
+  getTasks,
+  saveTasks,
+  toggleTask,
+  toggleSubTask,
+} from "../../storage/tasks";
+import {
+  DailyHabits,
+  getHabits,
+  getWeekHabits,
+  saveHabitProgress,
+  saveHabits,
+} from "../../storage/habits";
+import { Habit } from "../../storage/setup";
+import { Task } from "../../types";
+import { dateKey, weekOf } from "../../utils/date";
+import {
+  GradientBackground,
+  palette,
+} from "../../components/GradientBackground";
+import { TaskSheet } from "../../components/TaskSheet";
+import { HabitRow } from "../../components/HabitRow";
+import { DeletePrompt } from "../../components/DeletePrompt";
+const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+function CompletionRing({ tasks }: { tasks: Task[] }) {
+  const completed = tasks.filter((task) => task.done).length;
+  const progress = tasks.length ? completed / tasks.length : 0;
+  const circumference = 2 * Math.PI * 44;
   return (
-    <View style={pieStyles.container}>
-      <Svg width={size} height={size}>
-        {/* background ring */}
-        <Circle
-          stroke="#DDD"
-          fill="none"
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          strokeWidth={strokeWidth}
+    <View
+      accessible
+      accessibilityLabel={`${completed} of ${tasks.length} tasks completed`}
+      style={styles.ring}
+    >
+      <Svg width={100} height={100} viewBox="0 0 100 100">
+        <SvgCircle
+          cx={50}
+          cy={50}
+          r={44}
+          fill="black"
+          stroke="white"
+          strokeWidth={8}
         />
-
-        {/* progress ring */}
-        <Circle
-          stroke={PRIMARY}
+        <SvgCircle
+          cx={50}
+          cy={50}
+          r={44}
           fill="none"
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          strokeWidth={strokeWidth}
-          strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={strokeDashoffset}
-          strokeLinecap="round"
-          rotation="-90"
-          origin={`${size / 2}, ${size / 2}`}
+          stroke={palette.pink}
+          strokeWidth={8}
+          strokeDasharray={`${circumference * progress} ${circumference}`}
+          transform="rotate(-90 50 50)"
         />
       </Svg>
-
-      <View style={pieStyles.labelWrap}>
-        <Text style={pieStyles.label}>{Math.round(progress)}%</Text>
-      </View>
+      <Text style={styles.ringNumber}>{completed}</Text>
     </View>
   );
 }
-
-const pieStyles = StyleSheet.create({
-  container: {
-    width: 74,
-    height: 74,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  labelWrap: {
-    position: "absolute",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  label: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: PRIMARY,
-  },
-});
-
-const CELL_SIZE = Math.floor((SCREEN_W - 64) / 7);
-
 export default function HomeScreen() {
-  const today = new Date();
-
-  const [month, setMonth] = useState(today.getMonth() + 1);
-  const [year, setYear] = useState(today.getFullYear());
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [goals, setGoals] = useState<string[]>([]);
-  const [userName, setUserName] = useState("there");
+  const [today, setToday] = useState(() => new Date());
+  const day = dateKey(today);
+  const dates = weekOf(today);
+  const [name, setName] = useState("there");
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
-
-  const [modalVisible, setModalVisible] = useState(false);
-  const [eventName, setEventName] = useState("");
-  const [selectedColor, setSelectedColor] = useState(EVENT_COLORS[0].hex);
-
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [week, setWeek] = useState<Record<string, DailyHabits>>({});
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [editor, setEditor] = useState<{
+    task: Task | null;
+    day: string;
+  } | null>(null);
+  const [deletion, setDeletion] = useState<{
+    name: string;
+    run: () => Promise<void>;
+  } | null>(null);
+  const locked = useRef(false);
+  const generation = useRef(0);
+  const load = useCallback(async () => {
+    const request = ++generation.current;
+    setLoading(true);
+    setError("");
+    try {
+      const [savedName, savedTasks, savedHabits] = await Promise.all([
+        getName(),
+        getTasks(day),
+        getHabits(),
+      ]);
+      const savedWeek = await getWeekHabits(weekOf(today), savedHabits);
+      if (request !== generation.current) return;
+      setName(savedName);
+      setTasks(savedTasks);
+      setHabits(savedHabits);
+      setWeek(savedWeek);
+    } catch {
+      if (request === generation.current)
+        setError("Could not load your day. Tap Retry before making changes.");
+    } finally {
+      if (request === generation.current) setLoading(false);
+    }
+  }, [day]);
   useFocusEffect(
     useCallback(() => {
-      (async () => {
-        const savedGoals = await getGoals();
-        const savedEvents = await getEvents();
-        const name = await getName();
-        const savedTasks = await getTasks();
-
-        setGoals(savedGoals);
-        setEvents(savedEvents);
-        setUserName(name);
-        setTasks(savedTasks);
-      })();
-    }, []),
+      setToday(new Date());
+      void load();
+      return () => {
+        generation.current++;
+      };
+    }, [load]),
   );
-
-  const daysInMonth = getDaysInMonth(month, year);
-
-  const monthEvents = events.filter(
-    (e) => e.month === month && e.year === year,
-  );
-
-  const getEventForDay = (day: number) =>
-    monthEvents.find((e) => e.day === day);
-
-  const changeMonth = (dir: number) => {
-    let m = month + dir;
-    let y = year;
-
-    if (m > 12) {
-      m = 1;
-      y++;
-    }
-
-    if (m < 1) {
-      m = 12;
-      y--;
-    }
-
-    setMonth(m);
-    setYear(y);
-  };
-
-  const handleAddEvent = async () => {
-    if (!eventName.trim() || selectedDay === null) return;
-
-    const event: CalendarEvent = {
-      id: `${year}-${month}-${selectedDay}-${Date.now()}`,
-      day: selectedDay,
-      month,
-      year,
-      name: eventName.trim(),
-      color: selectedColor,
-    };
-
-    await saveEvent(event);
-
-    setEvents((prev) => [...prev, event]);
-
-    setModalVisible(false);
-    setEventName("");
-  };
-
-  const toggleTask = async (id: string) => {
-    const updated = tasks.map((t) =>
-      t.id === id ? { ...t, done: !t.done } : t,
-    );
-
-    setTasks(updated);
-    await saveTasks(updated);
-  };
-
-  const monthProgress =
-    month === today.getMonth() + 1 && year === today.getFullYear()
-      ? today.getDate() / daysInMonth
-      : 0;
-
-  const doneTasks = tasks.filter((t) => t.done).length;
-
-  const taskPercent = tasks.length > 0 ? (doneTasks / tasks.length) * 100 : 0;
-
-  const renderCalendarCells = () => {
-    const offset = getFirstDayOffset(month, year);
-    const cells = [];
-
-    for (let i = 0; i < offset; i++) {
-      cells.push(<View key={`e-${i}`} style={calStyles.cellWrapper} />);
-    }
-
-    for (let d = 1; d <= daysInMonth; d++) {
-      const ev = getEventForDay(d);
-
-      const isToday =
-        d === today.getDate() &&
-        month === today.getMonth() + 1 &&
-        year === today.getFullYear();
-
-      const isSelected = selectedDay === d;
-
-      cells.push(
-        <TouchableOpacity
-          key={d}
-          style={calStyles.cellWrapper}
-          onPress={() => setSelectedDay(d)}
-          activeOpacity={0.7}
-        >
-          <View
-            style={[
-              calStyles.cellCircle,
-              ev
-                ? { backgroundColor: ev.color }
-                : { backgroundColor: "#E2E0DB" },
-              isToday && !ev && calStyles.cellToday,
-              isSelected && !ev && calStyles.cellSelected,
-            ]}
-          >
-            <Text style={[calStyles.cellText, ev && calStyles.cellTextOnEvent]}>
-              {d}
-            </Text>
-          </View>
-        </TouchableOpacity>,
+  useEffect(() => {
+    const refresh = () =>
+      setToday((current) =>
+        dateKey(current) === dateKey(new Date()) ? current : new Date(),
       );
+    const timer = setInterval(refresh, 30000);
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      listener.remove();
+    };
+  }, []);
+  const mutate = async (write: () => Promise<void>) => {
+    if (locked.current) throw Error("Busy");
+    locked.current = true;
+    setBusy(true);
+    try {
+      await write();
+      setError("");
+    } catch (error) {
+      setError("Your change could not be saved. Please retry.");
+      throw error;
+    } finally {
+      locked.current = false;
+      setBusy(false);
     }
-
-    return cells;
   };
-
+  const storeTasks = async (updated: Task[]) =>
+    mutate(async () => {
+      await saveTasks(updated, day);
+      setTasks(updated);
+    });
+  const run = (write: () => Promise<void>) => {
+    void write().catch(() => {});
+  };
+  const active = week[day]?.scheduled ?? [];
+  const done = week[day]?.done ?? [];
+  const completeDay = (index: number) => {
+    const entry = week[dateKey(dates[index])];
+    return (
+      !!entry?.scheduled.length &&
+      entry.scheduled.every((habit) => entry.done.includes(habit.id))
+    );
+  };
+  // Compare dates numerically; storage keys intentionally retain the original format.
+  const isComplete = (index: number) =>
+    index >= 0 &&
+    index < 7 &&
+    dates[index].getTime() <=
+      new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate(),
+      ).getTime() &&
+    completeDay(index);
+  const streaks: { start: number; length: number }[] = [];
+  dates.forEach((_, index) => {
+    if (!isComplete(index)) return;
+    const previous = streaks[streaks.length - 1];
+    if (previous && previous.start + previous.length === index)
+      previous.length++;
+    else streaks.push({ start: index, length: 1 });
+  });
+  const toggleHabit = (habit: Habit) =>
+    run(() =>
+      mutate(async () => {
+        const updated = done.includes(habit.id)
+          ? done.filter((id) => id !== habit.id)
+          : [...done, habit.id];
+        await saveHabitProgress(day, updated, active);
+        setWeek((current) => ({
+          ...current,
+          [day]: { scheduled: active, done: updated },
+        }));
+      }),
+    );
+  const deleteTask = (task: Task) =>
+    setDeletion({
+      name: `“${task.label}”`,
+      run: () => storeTasks(tasks.filter((item) => item.id !== task.id)),
+    });
   return (
-    <View style={styles.root}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerTop}>
-            <View>
-              <Text style={styles.hiText}>Hi {userName}</Text>
-
-              <Text style={styles.dateText}>
-                {today.getDate()} {getMonthName(today)}, {getDayName(today)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Goal */}
-          <View style={styles.goalSection}>
-            <Text style={styles.goalLabel}>Goal</Text>
-
-            <Text style={styles.goalText}>{goals[0] || "No goal set yet"}</Text>
-
-            <View style={styles.progressBarBg}>
-              <View
-                style={[
-                  styles.progressBarFill,
-                  {
-                    width: `${monthProgress * 100}%`,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Calendar */}
-        <View style={styles.card}>
-          <View style={calStyles.monthRow}>
-            <TouchableOpacity onPress={() => changeMonth(-1)} hitSlop={10}>
-              <Text style={calStyles.navBtn}>◀</Text>
-            </TouchableOpacity>
-
-            <View style={calStyles.monthPill}>
-              <Text style={calStyles.monthText}>{MONTHS[month - 1]}</Text>
-            </View>
-
-            <TouchableOpacity onPress={() => changeMonth(1)} hitSlop={10}>
-              <Text style={calStyles.navBtn}>▶</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={calStyles.editBtn}
-              onPress={() => setModalVisible(true)}
+    <GradientBackground home>
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.header}>
+            <Text style={styles.greeting}>Hi {name}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add a task"
+              disabled={loading || busy || !!error}
+              onPress={() => setEditor({ task: null, day })}
+              style={styles.plus}
             >
-              <Text style={calStyles.editIcon}>✎</Text>
-            </TouchableOpacity>
+              <Plus size={23} color="black" strokeWidth={2.5} />
+            </Pressable>
           </View>
-
-          <View style={calStyles.dayHeadersRow}>
-            {DAYS.map((d) => (
-              <Text key={d} style={calStyles.dayHeader}>
-                {d}
-              </Text>
+          <Text style={styles.quote}>nothing changes if nothing changes</Text>
+          <View style={styles.week}>
+            {streaks.map((streak) => (
+              <LinearGradient
+                key={streak.start}
+                colors={["#FD85DF", "#D7ADDC"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  position: "absolute",
+                  top: 54,
+                  height: 28,
+                  borderRadius: 20,
+                  left: `${(streak.start / 7) * 100}%`,
+                  width: `${(streak.length / 7) * 100}%`,
+                }}
+              />
+            ))}
+            {dates.map((date, index) => (
+              <View key={dateKey(date)} style={styles.weekColumn}>
+                <View
+                  style={[
+                    styles.weekday,
+                    dateKey(date) === day && styles.today,
+                  ]}
+                >
+                  <Text style={styles.weekText}>{DAYS[index]}</Text>
+                </View>
+                <View style={styles.dateCell}>
+                  <Text style={styles.dateText}>{date.getDate()}</Text>
+                </View>
+              </View>
             ))}
           </View>
-
-          <View style={calStyles.calGrid}>{renderCalendarCells()}</View>
-        </View>
-
-        {/* Tasks */}
-        <View style={styles.tasksSection}>
-          <Text style={styles.tasksSectionTitle}>Tasks for the day</Text>
-
-          <View style={styles.tasksRow}>
-            <View style={styles.tasksList}>
-              {tasks.length === 0 ? (
-                <Text style={styles.noTasksText}>
-                  No tasks added yet :/
-                  {"\n"}
-                  Go to the Tasks page to add tasks.
-                </Text>
-              ) : (
-                tasks.map((task) => (
-                  <TouchableOpacity
-                    key={task.id}
-                    style={styles.taskItem}
-                    onPress={() => toggleTask(task.id)}
+          {loading ? (
+            <ActivityIndicator color="white" style={{ margin: 24 }} />
+          ) : (
+            <>
+              {!!error && (
+                <View style={styles.error}>
+                  <Text accessibilityRole="alert">{error}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => void load()}
+                    style={{ paddingVertical: 12 }}
                   >
-                    <View
-                      style={[styles.taskDot, task.done && styles.taskDotDone]}
-                    />
-
-                    <Text
-                      style={[
-                        styles.taskLabel,
-                        task.done && styles.taskLabelDone,
-                      ]}
-                    >
-                      {task.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))
+                    <Text>Retry</Text>
+                  </Pressable>
+                </View>
               )}
-            </View>
-
-            <PieChart percent={taskPercent} />
-          </View>
-        </View>
-      </ScrollView>
-
-      {/* Add Event Modal */}
-      <Modal visible={modalVisible} transparent animationType="slide">
-        <Pressable
-          style={styles.modalBg}
-          onPress={() => setModalVisible(false)}
-        >
-          <Pressable style={styles.modal} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Add event</Text>
-
-            <Text style={styles.modalSubtitle}>
-              {selectedDay
-                ? `Adding to ${MONTHS[month - 1]} ${selectedDay}`
-                : "Tap a day on the calendar first"}
-            </Text>
-
-            <TextInput
-              style={styles.input}
-              placeholder="Event name"
-              placeholderTextColor="#bbb"
-              value={eventName}
-              onChangeText={setEventName}
-              autoFocus
-            />
-
-            <View style={styles.colorRow}>
-              {EVENT_COLORS.map((c) => (
-                <TouchableOpacity
-                  key={c.hex}
-                  style={[
-                    styles.swatch,
-                    {
-                      backgroundColor: c.hex,
-                    },
-                    selectedColor === c.hex && styles.swatchSelected,
-                  ]}
-                  onPress={() => setSelectedColor(c.hex)}
-                />
-              ))}
-            </View>
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.btnCancel}
-                onPress={() => setModalVisible(false)}
-              >
-                <Text style={styles.btnCancelText}>Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.btnSave} onPress={handleAddEvent}>
-                <Text style={styles.btnSaveText}>Save</Text>
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-    </View>
+              <View style={styles.habits}>
+                {active.map((habit) => (
+                  <HabitRow
+                    key={habit.id}
+                    name={habit.name}
+                    done={done.includes(habit.id)}
+                    disabled={busy || !!error}
+                    onToggle={() => toggleHabit(habit)}
+                    onDelete={() =>
+                      setDeletion({
+                        name: `habit “${habit.name}”`,
+                        run: () =>
+                          mutate(async () => {
+                            const updated = habits.filter(
+                              (item) => item.id !== habit.id,
+                            );
+                            await saveHabits(updated);
+                            setHabits(updated);
+                            setWeek(await getWeekHabits(dates, updated));
+                          }),
+                      })
+                    }
+                  />
+                ))}
+              </View>
+              <Text style={styles.heading}>Tasks for the Day</Text>
+              <View style={styles.tasksArea}>
+                <View style={styles.taskList}>
+                  {!tasks.length && (
+                    <Text style={styles.empty}>No tasks added yet :/</Text>
+                  )}
+                  {tasks.map((task) => (
+                    <View key={task.id} style={styles.taskBlock}>
+                      <View style={styles.taskRow}>
+                        <Pressable
+                          accessibilityRole="checkbox"
+                          accessibilityLabel={`Complete ${task.label}`}
+                          accessibilityState={{ checked: task.done }}
+                          disabled={busy || !!error}
+                          onPress={() =>
+                            run(() =>
+                              storeTasks(
+                                tasks.map((item) =>
+                                  item.id === task.id ? toggleTask(item) : item,
+                                ),
+                              ),
+                            )
+                          }
+                          onLongPress={() => deleteTask(task)}
+                          style={styles.check}
+                        >
+                          {task.done ? (
+                            <CircleCheck size={17} color="black" />
+                          ) : (
+                            <Circle size={16} color="black" />
+                          )}
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Edit ${task.label}`}
+                          disabled={busy || !!error}
+                          onPress={() => setEditor({ task, day })}
+                          onLongPress={() => deleteTask(task)}
+                          style={styles.taskLabel}
+                        >
+                          <Text
+                            style={[
+                              styles.taskText,
+                              task.done && styles.struck,
+                            ]}
+                          >
+                            {task.label}
+                          </Text>
+                          {!!task.tag && (
+                            <View
+                              style={[
+                                styles.tag,
+                                { backgroundColor: task.color ?? "#FF8A22" },
+                              ]}
+                            >
+                              <Text style={styles.tagText}>{task.tag}</Text>
+                            </View>
+                          )}
+                        </Pressable>
+                      </View>
+                      {task.subTasks.map((sub) => (
+                        <Pressable
+                          key={sub.id}
+                          accessibilityRole="checkbox"
+                          accessibilityLabel={`Complete subtask ${sub.label}`}
+                          accessibilityState={{ checked: sub.done }}
+                          disabled={busy || !!error}
+                          onPress={() =>
+                            run(() =>
+                              storeTasks(
+                                tasks.map((item) =>
+                                  item.id === task.id
+                                    ? toggleSubTask(item, sub.id)
+                                    : item,
+                                ),
+                              ),
+                            )
+                          }
+                          onLongPress={() =>
+                            setDeletion({
+                              name: `subtask “${sub.label}”`,
+                              run: () =>
+                                storeTasks(
+                                  tasks.map((item) =>
+                                    item.id === task.id
+                                      ? {
+                                          ...item,
+                                          subTasks: item.subTasks.filter(
+                                            (child) => child.id !== sub.id,
+                                          ),
+                                        }
+                                      : item,
+                                  ),
+                                ),
+                            })
+                          }
+                          style={styles.subRow}
+                        >
+                          {sub.done ? (
+                            <CircleCheck size={12} color="black" />
+                          ) : (
+                            <Circle size={11} color="black" />
+                          )}
+                          <Text
+                            style={[styles.subText, sub.done && styles.struck]}
+                          >
+                            {sub.label}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ))}
+                </View>
+                <CompletionRing tasks={tasks} />
+              </View>
+            </>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+      {editor && (
+        <TaskSheet
+          key={editor.task?.id ?? "new"}
+          task={editor.task}
+          day={editor.day}
+          onClose={() => setEditor(null)}
+          onSave={async (task) => {
+            await mutate(async () => {
+              const saved = await getTasks(editor.day);
+              const updated = editor.task
+                ? saved.map((item) => (item.id === task.id ? task : item))
+                : [...saved, task];
+              await saveTasks(updated, editor.day);
+              if (editor.day === day) setTasks(updated);
+            });
+          }}
+          onDelete={async () => {
+            await mutate(async () => {
+              const saved = await getTasks(editor.day);
+              const updated = saved.filter(
+                (item) => item.id !== editor.task?.id,
+              );
+              await saveTasks(updated, editor.day);
+              if (editor.day === day) setTasks(updated);
+            });
+          }}
+        />
+      )}
+      <DeletePrompt
+        name={deletion?.name ?? null}
+        onCancel={() => setDeletion(null)}
+        onDelete={() => {
+          if (deletion && !busy)
+            run(async () => {
+              await deletion.run();
+              setDeletion(null);
+            });
+        }}
+      />
+    </GradientBackground>
   );
 }
-
-const calStyles = StyleSheet.create({
-  monthRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-    marginBottom: 14,
-  },
-
-  navBtn: {
-    fontSize: 12,
-    color: PRIMARY,
-    paddingHorizontal: 4,
-  },
-
-  monthPill: {
-    borderWidth: 1.5,
-    borderColor: PRIMARY,
-    borderRadius: 20,
-    paddingVertical: 3,
-    paddingHorizontal: 16,
-  },
-
-  monthText: {
-    color: PRIMARY,
-    fontWeight: "600",
-    fontSize: 13,
-  },
-
-  editBtn: {
-    position: "absolute",
-    right: 0,
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: PRIMARY,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  editIcon: {
-    fontSize: 14,
-    color: PRIMARY,
-  },
-
-  dayHeadersRow: {
-    flexDirection: "row",
-    marginBottom: 6,
-  },
-
-  dayHeader: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 11,
-    color: "#aaa",
-    fontWeight: "500",
-  },
-
-  calGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    rowGap: 5,
-  },
-
-  cellWrapper: {
-    width: "14.2857%",
-    alignItems: "center",
-    paddingVertical: 1,
-  },
-
-  cellCircle: {
-    width: CELL_SIZE,
-    height: CELL_SIZE,
-    borderRadius: CELL_SIZE / 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  cellText: {
-    fontSize: 11,
-    fontWeight: "500",
-    color: "#444",
-  },
-
-  cellTextOnEvent: {
-    color: "#fff",
-    fontWeight: "600",
-  },
-
-  cellToday: {
-    borderWidth: 2,
-    borderColor: PRIMARY,
-  },
-
-  cellSelected: {
-    borderWidth: 2,
-    borderColor: PRIMARY,
-    backgroundColor: "#DDE0FF",
-  },
-});
-
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: PRIMARY,
-  },
-
-  scrollContent: {
-    paddingBottom: 100,
-  },
-
+  safe: { flex: 1 },
+  content: { paddingHorizontal: 28, paddingTop: 24, paddingBottom: 130 },
   header: {
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 20,
-  },
-
-  headerTop: {
-    marginBottom: 20,
-  },
-
-  hiText: {
-    color: "rgba(255,255,255,0.8)",
-    fontSize: 16,
-    fontWeight: "500",
-  },
-
-  dateText: {
-    color: "#fff",
-    fontSize: 26,
-    fontWeight: "700",
-    marginTop: 2,
-  },
-
-  goalSection: {
-    marginTop: 4,
-  },
-
-  goalLabel: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 13,
-    fontWeight: "500",
-    marginBottom: 4,
-  },
-
-  goalText: {
-    color: "#fff",
-    fontSize: 17,
-    fontWeight: "600",
-    marginBottom: 10,
-  },
-
-  progressBarBg: {
-    height: 4,
-    backgroundColor: "rgba(255,255,255,0.25)",
-    borderRadius: 2,
-  },
-
-  progressBarFill: {
-    height: 4,
-    backgroundColor: "#fff",
-    borderRadius: 2,
-  },
-
-  card: {
-    backgroundColor: BG,
-    borderRadius: 24,
-    marginHorizontal: 16,
-    padding: 16,
-    marginBottom: 16,
-  },
-
-  tasksSection: {
-    backgroundColor: BG,
-    borderRadius: 24,
-    marginHorizontal: 16,
-    padding: 18,
-  },
-
-  tasksSectionTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#111",
-    marginBottom: 14,
-  },
-
-  tasksRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-
-  tasksList: {
+  greeting: {
+    fontFamily: "DMSans_400Regular",
+    fontSize: 38,
+    color: "white",
     flex: 1,
-    marginRight: 12,
   },
-
-  noTasksText: {
-    fontSize: 13,
-    color: "#888",
-    lineHeight: 20,
-  },
-
-  taskItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
-    gap: 8,
-  },
-
-  taskDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#ccc",
-  },
-
-  taskDotDone: {
-    backgroundColor: PRIMARY,
-  },
-
-  taskLabel: {
-    fontSize: 13,
-    color: "#444",
-  },
-
-  taskLabelDone: {
-    color: "#888",
-    textDecorationLine: "line-through",
-  },
-
-  modalBg: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "flex-end",
-  },
-
-  modal: {
-    backgroundColor: "#fff",
-    borderRadius: 22,
-    padding: 22,
-  },
-
-  modalTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    marginBottom: 4,
-    color: "#111",
-  },
-
-  modalSubtitle: {
-    fontSize: 12,
-    color: "#888",
-    marginBottom: 14,
-  },
-
-  input: {
-    borderWidth: 1,
-    borderColor: "#e0e0e0",
-    borderRadius: 10,
-    padding: 10,
-    fontSize: 13,
-    marginBottom: 13,
-    color: "#111",
-  },
-
-  colorRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 16,
-  },
-
-  swatch: {
+  plus: {
     width: 30,
     height: 30,
-    borderRadius: 15,
+    borderRadius: 20,
+    backgroundColor: palette.pink,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 10,
   },
-
-  swatchSelected: {
-    borderWidth: 3,
-    borderColor: "#111",
+  quote: {
+    fontFamily: "DMSans_500Medium",
+    fontStyle: "italic",
+    fontSize: 16,
+    color: palette.pink,
+    marginTop: 4,
   },
-
-  modalActions: {
+  week: { flexDirection: "row", marginTop: 18, marginBottom: 26 },
+  weekColumn: { flex: 1, alignItems: "center" },
+  weekday: {
+    height: 40,
+    width: 40,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 24,
+  },
+  today: { backgroundColor: "#FF00A8" },
+  weekText: { fontFamily: "DMSans_500Medium", fontSize: 20, color: "white" },
+  dateCell: {
+    width: "100%",
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 14,
+  },
+  dateText: { fontFamily: "DMSans_500Medium", fontSize: 20, color: "white" },
+  habits: { marginBottom: 20 },
+  heading: {
+    fontFamily: "DMSans_500Medium",
+    fontSize: 28,
+    color: "black",
+    marginBottom: 18,
+  },
+  tasksArea: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
+  taskList: { flex: 1, minWidth: 0 },
+  empty: { fontFamily: "DMSans_500Medium", fontSize: 18, marginTop: 4 },
+  ring: {
+    width: 100,
+    height: 100,
+    marginTop: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ringNumber: {
+    position: "absolute",
+    color: "white",
+    fontSize: 20,
+    fontFamily: "DMSans_400Regular",
+  },
+  taskBlock: { marginBottom: 7 },
+  taskRow: { flexDirection: "row", alignItems: "center" },
+  check: { minHeight: 36, minWidth: 27, justifyContent: "center" },
+  taskLabel: {
+    flex: 1,
     flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 5,
+    paddingVertical: 6,
+  },
+  taskText: { fontFamily: "DMSans_500Medium", fontSize: 18 },
+  tag: { paddingHorizontal: 4, paddingVertical: 1, borderRadius: 2 },
+  tagText: { fontFamily: "DMSans_500Medium", fontSize: 10, color: "white" },
+  subRow: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
+    marginLeft: 30,
+    minHeight: 30,
   },
-
-  btnCancel: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: "#ddd",
-    alignItems: "center",
-  },
-
-  btnCancelText: {
-    fontSize: 13,
-    color: "#555",
-  },
-
-  btnSave: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 11,
-    backgroundColor: PRIMARY,
-    alignItems: "center",
-  },
-
-  btnSaveText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#fff",
+  subText: { fontFamily: "DMSans_500Medium", fontSize: 14, flex: 1 },
+  struck: { textDecorationLine: "line-through", opacity: 0.55 },
+  error: {
+    padding: 14,
+    backgroundColor: "#FFF0FA",
+    borderRadius: 14,
+    marginBottom: 12,
   },
 });

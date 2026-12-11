@@ -54,3 +54,11 @@ The add-task button opens a black bottom sheet. Enter one task, add subtasks wit
 Four navigation items are shown: Home, Calendar, Logs, Profile. As explicitly requested for this round, only Home is redesigned. Calendar is a placeholder, while Logs and Profile retain their previous screens. The old Tasks route redirects Home instead of maintaining duplicate task UI. Icons use Lucide React Native subpath imports, avoiding bundling the whole icon catalog.
 
 Validation: TypeScript, onboarding storage checks, daily state regression checks, Expo dependency compatibility, and Android production bundle export pass. A phone-sized web preview verified task creation, tag/subtask editing, task and habit completion, persistence after reload, and the sheet layout. Native swipe/long-press and keyboard behavior still need device review. The quote rotation dataset, calendar/profile redesign, cloud sync, and photo durability work remain separate.
+
+## Reusable tags and placeholder tabs
+
+Color/tag names now persist independently from tasks and survive task deletion. Existing saved task tags seed the dictionary on first use. New task sheets fill the default color's saved name, and selecting another color restores its associated name; naming or renaming a color is saved with the task. Existing tasks retain their own labels. Failed tag loading blocks submission instead of overwriting the saved dictionary.
+
+The completion ring now shows rounded completion percentage (0% with no tasks), and the quote uses DM Sans Bold. Calendar, Logs, and Profile use one shared placeholder component. Existing journals, media references, goals, and profile storage are not deleted or migrated. Those features are temporarily unavailable through the placeholder tabs until their redesign.
+
+Checks: TypeScript and daily regression tests pass, including migration/reuse of tag associations and retention after task deletion. Browser checks verified automatic tag recall and both placeholder tabs.

@@ -6,6 +6,7 @@ const ts = require("typescript");
 const records = new Map();
 let fail = false;
 const storage = {
+  getAllKeys: async () => [...records.keys()],
   getItem: async (key) => records.get(key) ?? null,
   multiGet: async (keys) => keys.map((key) => [key, records.get(key) ?? null]),
   setItem: async (key, value) => {
@@ -100,6 +101,30 @@ function load(file) {
     schedule[today].scheduled.length,
     habit.days.includes((new Date().getDay() + 6) % 7) ? 1 : 0,
   );
+  const tags = load("src/storage/tags.ts");
+  assert.equal(
+    (await tags.getColorTags())["#FF8A22"],
+    "work",
+    "existing task tags should migrate",
+  );
+  await tags.saveTaggedTasks(
+    [{ ...task, tag: "personal", color: "#FD85DF" }],
+    task.dateKey,
+    { ...task, tag: "personal", color: "#FD85DF" },
+  );
+  assert.equal((await tags.getColorTags())["#FD85DF"], "personal");
+  assert.equal(
+    (await tags.getColorTags())["#FF8A22"],
+    "work",
+    "new associations must preserve other colors",
+  );
+  await tasks.saveTasks([], task.dateKey);
+  assert.equal(
+    (await tags.getColorTags())["#FD85DF"],
+    "personal",
+    "tags must survive task deletion",
+  );
+  await tasks.saveTasks([checked], task.dateKey);
   fail = true;
   await assert.rejects(tasks.saveTasks([], task.dateKey), /disk full/);
   assert.equal(JSON.parse(records.get("tasks-" + task.dateKey)).length, 1);

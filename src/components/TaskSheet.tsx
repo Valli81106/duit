@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Task } from "../types";
 import { makeId } from "../storage/tasks";
 import { palette } from "./GradientBackground";
+import { ColorTags, getColorTags } from "../storage/tags";
 const COLORS = [
   "#FF8A22",
   "#FD85DF",
@@ -55,9 +56,34 @@ export function TaskSheet({
   const [tagging, setTagging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [colorTags, setColorTags] = useState<ColorTags>({});
+  const [tagsReady, setTagsReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    getColorTags()
+      .then((tags) => {
+        if (!active) return;
+        setColorTags(tags);
+        if (!task)
+          setDraft((current) => ({
+            ...current,
+            tag: tags[current.color!] ?? "",
+          }));
+        setTagsReady(true);
+      })
+      .catch(() => {
+        if (active)
+          setError(
+            "Could not load your saved tags. Close and reopen this sheet to retry.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [task]);
   const insets = useSafeAreaInsets();
   const save = async () => {
-    if (!draft.label.trim() || busy) return;
+    if (!draft.label.trim() || busy || !tagsReady) return;
     setBusy(true);
     setError("");
     try {
@@ -226,6 +252,7 @@ export function TaskSheet({
                   <Tag size={17} color={palette.pink} />
                   <TextInput
                     accessibilityLabel="Task tag"
+                    editable={tagsReady && !busy}
                     value={draft.tag}
                     onChangeText={(tag) =>
                       setDraft((current) => ({ ...current, tag }))
@@ -240,11 +267,16 @@ export function TaskSheet({
                   {COLORS.map((color) => (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Choose ${color}`}
+                      accessibilityLabel={`Choose ${colorTags[color] ?? color}`}
+                      disabled={!tagsReady || busy}
                       accessibilityState={{ selected: draft.color === color }}
                       key={color}
                       onPress={() =>
-                        setDraft((current) => ({ ...current, color }))
+                        setDraft((current) => ({
+                          ...current,
+                          color,
+                          tag: colorTags[color] ?? "",
+                        }))
                       }
                       style={[
                         styles.color,
@@ -257,6 +289,11 @@ export function TaskSheet({
                     />
                   ))}
                 </View>
+                <Text style={styles.tagHint}>
+                  {draft.tag?.trim()
+                    ? `${draft.tag.trim()} · remembered for this color when saved`
+                    : "Name this color once, then select it for future tasks."}
+                </Text>
               </View>
             )}
             {!!error && (
@@ -268,11 +305,11 @@ export function TaskSheet({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={task ? "Save task" : "Add task"}
-            disabled={busy || !draft.label.trim()}
+            disabled={busy || !tagsReady || !draft.label.trim()}
             onPress={save}
             style={[
               styles.add,
-              { opacity: busy || !draft.label.trim() ? 0.45 : 1 },
+              { opacity: busy || !tagsReady || !draft.label.trim() ? 0.45 : 1 },
             ]}
           >
             <Text style={styles.addText}>
@@ -285,6 +322,13 @@ export function TaskSheet({
   );
 }
 const styles = StyleSheet.create({
+  tagHint: {
+    color: "#DDC5D8",
+    fontFamily: "DMSans_400Regular",
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 12,
+  },
   overlay: { flex: 1, justifyContent: "flex-end" },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "#0001" },
   sheet: {

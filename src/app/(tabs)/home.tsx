@@ -39,6 +39,7 @@ import {
 import { TaskSheet } from "../../components/TaskSheet";
 import { HabitRow } from "../../components/HabitRow";
 import { DeletePrompt } from "../../components/DeletePrompt";
+import { saveTaggedTasks } from "../../storage/tags";
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 function CompletionRing({ tasks }: { tasks: Task[] }) {
   const completed = tasks.filter((task) => task.done).length;
@@ -47,7 +48,7 @@ function CompletionRing({ tasks }: { tasks: Task[] }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${completed} of ${tasks.length} tasks completed`}
+      accessibilityLabel={`${Math.round(progress * 100)} percent complete, ${completed} of ${tasks.length} tasks`}
       style={styles.ring}
     >
       <Svg width={100} height={100} viewBox="0 0 100 100">
@@ -70,7 +71,7 @@ function CompletionRing({ tasks }: { tasks: Task[] }) {
           transform="rotate(-90 50 50)"
         />
       </Svg>
-      <Text style={styles.ringNumber}>{completed}</Text>
+      <Text style={styles.ringNumber}>{Math.round(progress * 100)}%</Text>
     </View>
   );
 }
@@ -489,7 +490,7 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   quote: {
-    fontFamily: "DMSans_500Medium",
+    fontFamily: "DMSans_700Bold",
     fontStyle: "italic",
     fontSize: 16,
     color: palette.pink,

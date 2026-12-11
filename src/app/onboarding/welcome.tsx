@@ -10,7 +10,15 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import ArrowRight from "lucide-react-native/icons/arrow-right";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import CirclePlus from "lucide-react-native/icons/circle-plus";
+import X from "lucide-react-native/icons/x";
+import type { LucideIcon } from "lucide-react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Logo from "../../../assets/branding/duitlogo.svg";
@@ -32,7 +40,7 @@ const TITLES = [
   "",
   "Hi there,\nWhat do we call you?",
   "The first thing for duit is\nto plan ahead.",
-  "What habits do you want\nto include in your life",
+  "What habits do you want to include in your life",
   "",
   "",
 ];
@@ -46,7 +54,8 @@ function DeveloperSkip({ disabled = false }: { disabled?: boolean }) {
       onPress={() => router.replace("/(tabs)/home")}
       style={styles.developerSkip}
     >
-      <Text style={styles.developerSkipText}>Developer · Skip onboarding →</Text>
+      <Text style={styles.developerSkipText}>Developer · Skip onboarding</Text>
+      <ArrowRight size={16} color={palette.ink} />
     </Pressable>
   );
 }
@@ -56,28 +65,41 @@ function Pill({
   disabled = false,
   light = false,
   label,
+  icon: Icon,
 }: {
-  children: React.ReactNode;
+  children?: React.ReactNode;
   onPress: () => void;
   disabled?: boolean;
   light?: boolean;
   label?: string;
+  icon?: LucideIcon;
 }) {
+  const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={
+        label ?? (typeof children === "string" ? children : undefined)
+      }
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      style={[
         styles.pill,
         light && styles.lightPill,
+        !children && styles.iconPill,
         { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
       ]}
     >
-      <Text style={[styles.pillText, light && { color: palette.ink }]}>
-        {children}
-      </Text>
+      {!!children && (
+        <Text style={[styles.pillText, light && { color: palette.ink }]}>
+          {children}
+        </Text>
+      )}
+      {Icon && (
+        <Icon size={children ? 20 : 22} color={light ? palette.ink : "white"} />
+      )}
     </Pressable>
   );
 }
@@ -106,6 +128,9 @@ function Field({
   );
 }
 export default function WelcomeScreen() {
+  const { width } = useWindowDimensions();
+  const subtitleSize = Math.min(20, (width - 40) / 18);
+  const habitTitleSize = Math.min(29, (width - 48) / 12.3);
   const [data, setData] = useState<OnboardingData>(createDraft);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -242,7 +267,9 @@ export default function WelcomeScreen() {
           {loadFailed ? (
             <>
               <Text style={styles.error}>{error}</Text>
-              <Pill onPress={restoreDraft}>Retry →</Pill>
+              <Pill onPress={restoreDraft} icon={ArrowRight}>
+                Retry
+              </Pill>
             </>
           ) : (
             <ActivityIndicator color="white" />
@@ -252,14 +279,17 @@ export default function WelcomeScreen() {
     );
   if (complete)
     return (
-      <GradientBackground glow>
+      <GradientBackground flow>
         <SafeAreaView style={styles.success}>
           <Text style={styles.successText}>
             All set{"\n"}Get your life{"\n"}together
           </Text>
           <View style={styles.successAction}>
-            <Pill onPress={() => router.replace("/(tabs)/home")}>
-              Let’s duit →
+            <Pill
+              icon={ArrowRight}
+              onPress={() => router.replace("/(tabs)/home")}
+            >
+              Let’s duit
             </Pill>
           </View>
         </SafeAreaView>
@@ -272,9 +302,27 @@ export default function WelcomeScreen() {
           <View style={styles.welcomeContent}>
             <Logo width={205} height={155} />
             <Text style={styles.welcomeTitle}>Welcome to duit</Text>
-            <Text style={styles.subtitle}>
-              The one place to track everything{"\n"}for real this time
-            </Text>
+            <View style={styles.subtitle}>
+              {["The one place to track everything", "for real this time"].map(
+                (line) => (
+                  <Text
+                    key={line}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    style={[
+                      styles.subtitleLine,
+                      {
+                        fontSize: subtitleSize,
+                        lineHeight: Math.ceil(subtitleSize * 1.35),
+                      },
+                    ]}
+                  >
+                    {line}
+                  </Text>
+                ),
+              )}
+            </View>
           </View>
           {!!error && (
             <Text accessibilityRole="alert" style={styles.error}>
@@ -314,11 +362,20 @@ export default function WelcomeScreen() {
               onPress={() => update({ step: step - 1 })}
               disabled={busy}
               label="Go back"
-            >
-              ←
-            </Pill>
+              icon={ArrowLeft}
+            />
             <DeveloperSkip disabled={busy} />
-            <Text style={styles.title}>{title}</Text>
+            <Text
+              style={[
+                styles.title,
+                step === 3 && {
+                  fontSize: habitTitleSize,
+                  lineHeight: Math.ceil(habitTitleSize * 1.3),
+                },
+              ]}
+            >
+              {title}
+            </Text>
             {step === 1 && (
               <View style={styles.nameFields}>
                 <Text style={styles.label}>Enter your name</Text>
@@ -337,18 +394,22 @@ export default function WelcomeScreen() {
                 </Text>
                 <View style={styles.calendar}>
                   <View style={styles.monthHeader}>
-                    <Pill label="Previous month" onPress={() => shiftMonth(-1)}>
-                      ‹
-                    </Pill>
+                    <Pill
+                      label="Previous month"
+                      icon={ChevronLeft}
+                      onPress={() => shiftMonth(-1)}
+                    />
                     <Text style={styles.month}>
                       {new Date(year, month).toLocaleDateString("en-GB", {
                         month: "long",
                         year: "numeric",
                       })}
                     </Text>
-                    <Pill label="Next month" onPress={() => shiftMonth(1)}>
-                      ›
-                    </Pill>
+                    <Pill
+                      label="Next month"
+                      icon={ChevronRight}
+                      onPress={() => shiftMonth(1)}
+                    />
                   </View>
                   <View style={styles.grid}>
                     {DAYS.map((label) => (
@@ -394,10 +455,12 @@ export default function WelcomeScreen() {
                 <View style={styles.eventPanel}>
                   <Pressable
                     accessibilityRole="button"
+                    accessibilityLabel="Add Event"
                     onPress={() => setAddingEvent(true)}
                     style={styles.addRow}
                   >
-                    <Text style={styles.addText}>⊕ Add Event</Text>
+                    <CirclePlus size={24} color={palette.ink} />
+                    <Text style={styles.addText}>Add Event</Text>
                   </Pressable>
                   {addingEvent && (
                     <View style={styles.eventForm}>
@@ -433,7 +496,9 @@ export default function WelcomeScreen() {
                         ))}
                       </View>
                       <View style={styles.actions}>
-                        <Pill onPress={addEvent}>Add →</Pill>
+                        <Pill icon={ArrowRight} onPress={addEvent}>
+                          Add
+                        </Pill>
                         <Pill
                           onPress={() => {
                             setAddingEvent(false);
@@ -469,7 +534,7 @@ export default function WelcomeScreen() {
                           })
                         }
                       >
-                        <Text style={styles.remove}>×</Text>
+                        <X size={22} color={palette.ink} />
                       </Pressable>
                     </View>
                   ))}
@@ -577,8 +642,8 @@ export default function WelcomeScreen() {
               </Text>
             )}
             <View style={styles.next}>
-              <Pill onPress={next} disabled={busy}>
-                {busy ? "Saving…" : step === 5 ? "All set →" : "Next →"}
+              <Pill icon={ArrowRight} onPress={next} disabled={busy}>
+                {busy ? "Saving…" : step === 5 ? "All set" : "Next"}
               </Pill>
             </View>
             {step >= 2 && (
@@ -596,7 +661,10 @@ const styles = StyleSheet.create({
   developerSkip: {
     minHeight: 44,
     justifyContent: "center",
-    alignSelf: "flex-end",
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     marginTop: 8,
   },
   developerSkipText: {
@@ -621,9 +689,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "flex-start",
+    flexDirection: "row",
+    gap: 6,
   },
+  iconPill: { width: 44, paddingHorizontal: 0, borderRadius: 22 },
   pillText: { color: "white", fontFamily: "DMSans_400Regular", fontSize: 16 },
-  lightPill: { backgroundColor: "white", width: "100%", minHeight: 50 },
+  lightPill: {
+    backgroundColor: "white",
+    width: "100%",
+    minHeight: 50,
+    alignSelf: "center",
+  },
   title: {
     fontFamily: "DMSans_500Medium",
     color: "white",
@@ -709,12 +785,12 @@ const styles = StyleSheet.create({
     marginVertical: 12,
     fontFamily: "DMSans_400Regular",
   },
-  welcome: { flex: 1, paddingHorizontal: 26 },
+  welcome: { flex: 1, paddingHorizontal: 20 },
   welcomeContent: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: 50,
+    paddingTop: 20,
   },
   welcomeTitle: {
     fontFamily: "DMSans_500Medium",
@@ -724,17 +800,22 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   subtitle: {
-    fontFamily: "DMSans_400Regular",
-    fontSize: 20,
-    lineHeight: 27,
-    textAlign: "center",
+    width: "100%",
+    alignItems: "center",
     marginTop: 25,
   },
+  subtitleLine: {
+    fontFamily: "DMSans_400Regular",
+    color: "black",
+    textAlign: "center",
+    width: "100%",
+  },
   start: {
-    width: "78%",
+    width: "70%",
+    maxWidth: 320,
     alignSelf: "center",
     paddingBottom: 80,
-    paddingTop: 40,
+    paddingTop: 24,
   },
   success: {
     flex: 1,
@@ -786,7 +867,7 @@ const styles = StyleSheet.create({
     marginTop: 24,
     minHeight: 135,
   },
-  addRow: { minHeight: 44, justifyContent: "center" },
+  addRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
   addText: { fontSize: 20, fontFamily: "DMSans_400Regular" },
   eventForm: { marginTop: 10, gap: 12 },
   hint: { fontSize: 13, color: "#545454", fontFamily: "DMSans_400Regular" },
@@ -801,5 +882,4 @@ const styles = StyleSheet.create({
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
   eventName: { fontFamily: "DMSans_500Medium", fontSize: 16 },
-  remove: { fontSize: 28, padding: 6 },
 });

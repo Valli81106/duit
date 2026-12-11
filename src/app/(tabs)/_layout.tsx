@@ -48,7 +48,7 @@ export default function TabsLayout() {
         options={{
           title: "Home",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="home" size={size} color={color} />
+            <Feather name="home" size={size} color={typeof color === "string" ? color : "#999"} />
           ),
         }}
       />
@@ -58,7 +58,7 @@ export default function TabsLayout() {
         options={{
           title: "Log",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="book-open" size={size} color={color} />
+            <Feather name="book-open" size={size} color={typeof color === "string" ? color : "#999"} />
           ),
         }}
       />
@@ -71,7 +71,7 @@ export default function TabsLayout() {
             <MaterialIcons
               name="check-circle-outline"
               size={size}
-              color={color}
+              color={typeof color === "string" ? color : "#999"}
             />
           ),
         }}
@@ -82,7 +82,7 @@ export default function TabsLayout() {
         options={{
           title: "Profile",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-outline" size={size} color={color} />
+            <Ionicons name="person-outline" size={size} color={typeof color === "string" ? color : "#999"} />
           ),
         }}
       />

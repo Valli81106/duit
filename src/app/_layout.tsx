@@ -1,6 +1,27 @@
 import { Stack } from "expo-router";
-import "../../global.css"; // ← two levels up: src/app → src → root
-
+import { useFonts } from "expo-font";
+import { GochiHand_400Regular } from "@expo-google-fonts/gochi-hand/400Regular";
+import { DMSans_400Regular } from "@expo-google-fonts/dm-sans/400Regular";
+import { DMSans_500Medium } from "@expo-google-fonts/dm-sans/500Medium";
+import { ActivityIndicator, View } from "react-native";
+import "../../global.css";
 export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    GochiHand_400Regular,
+    DMSans_400Regular,
+    DMSans_500Medium,
+  });
+  if (!loaded && !error)
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#0892FF",
+          justifyContent: "center",
+        }}
+      >
+        <ActivityIndicator color="white" />
+      </View>
+    );
   return <Stack screenOptions={{ headerShown: false }} />;
 }

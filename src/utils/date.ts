@@ -9,5 +9,3 @@ export function weekOf(date: Date): Date[] {
       new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i),
   );
 }
-export const getCurrentMonth = () =>
-  new Date().toLocaleString("default", { month: "long" });

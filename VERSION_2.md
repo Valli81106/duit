@@ -62,3 +62,7 @@ Color/tag names now persist independently from tasks and survive task deletion. 
 The completion ring now shows rounded completion percentage (0% with no tasks), and the quote uses DM Sans Bold. Calendar, Logs, and Profile use one shared placeholder component. Existing journals, media references, goals, and profile storage are not deleted or migrated. Those features are temporarily unavailable through the placeholder tabs until their redesign.
 
 Checks: TypeScript and daily regression tests pass, including migration/reuse of tag associations and retention after task deletion. Browser checks verified automatic tag recall and both placeholder tabs.
+
+## Obsolete tab code cleanup
+
+Removed unused event/goal storage helper modules, obsolete name/profile writers and date helper, and direct dependencies for the old photo picker, image component, circular chart, and icon library. Calendar/Logs/Profile routes contain only shared placeholder rendering; their prior data loaders, editors, media selection, and progress controls are absent from source. Onboarding still saves its event, goal, theme and profile answers, and Home retains its required storage. Existing device records and media files are not erased.

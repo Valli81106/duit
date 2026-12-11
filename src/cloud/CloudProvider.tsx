@@ -6,13 +6,21 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AppState } from "react-native";
+import {
+  ActivityIndicator,
+  AppState,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Session } from "@supabase/supabase-js";
 import { supabase, expectedAuthEmail } from "./client";
 import { bindAccount, synchronize } from "./sync";
 import { migrateLegacy, subscribeJournal } from "../journal/repository";
 import { DEVICE_SCOPE } from "../journal/types";
+import { finishPendingRestore } from "../backup/recovery";
+import { withStorageLock } from "../storage/maintenance";
 type CloudState = {
   scope: string;
   ready: boolean;
@@ -54,7 +62,9 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     working.current = true;
     setSyncing(true);
     try {
-      await synchronize(owner, restored.current !== owner);
+      await withStorageLock(() =>
+        synchronize(owner, restored.current !== owner),
+      );
       restored.current = owner;
       setLastBackup(new Date().toISOString());
       setError("");
@@ -107,6 +117,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     };
     const initialize = async () => {
       try {
+        await finishPendingRestore();
         await migrateLegacy();
         if (supabase) {
           const { data, error } = await supabase.auth.getSession();
@@ -124,7 +135,8 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     void initialize();
     const subscription = supabase?.auth.onAuthStateChange((_, session) => {
       setTimeout(() => {
-        void migrateLegacy()
+        void finishPendingRestore()
+          .then(() => migrateLegacy())
           .then(() => accept(session))
           .catch((error) => {
             if (active) setError(message(error));
@@ -172,7 +184,49 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         retry: () => setAttempt((value) => value + 1),
       }}
     >
-      {children}
+      {ready ? (
+        children
+      ) : (
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "#EAF4FF",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 28,
+            gap: 16,
+          }}
+        >
+          {error ? (
+            <>
+              <Text
+                accessibilityRole="alert"
+                style={{ fontSize: 16, textAlign: "center" }}
+              >
+                {error}
+              </Text>
+              <Text style={{ textAlign: "center" }}>
+                Duit will finish preparing or recovering your data before
+                opening.
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setAttempt((value) => value + 1)}
+                style={{ padding: 16 }}
+              >
+                <Text style={{ color: "#000DFF", fontSize: 17 }}>
+                  Retry opening Duit
+                </Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <ActivityIndicator color="#000DFF" />
+              <Text>Preparing your data…</Text>
+            </>
+          )}
+        </View>
+      )}
     </Context.Provider>
   );
 }

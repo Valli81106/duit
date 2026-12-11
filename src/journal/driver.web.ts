@@ -3,8 +3,10 @@ let pending: Promise<IDBDatabase> | undefined;
 function database() {
   if (!pending)
     pending = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("duit-journal-web", 2);
+      const request = indexedDB.open("duit-journal-web", 3);
       request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains("restore"))
+          request.result.createObjectStore("restore");
         const store = request.result.objectStoreNames.contains("documents")
           ? request.transaction!.objectStore("documents")
           : request.result.createObjectStore("documents", {
@@ -28,6 +30,61 @@ function database() {
       throw error;
     });
   return pending;
+}
+
+export async function exportAll(): Promise<StoredRecord[]> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction("documents").objectStore("documents").getAll();
+    req.onsuccess = () =>
+      resolve(
+        req.result.map(({ scope, kind, id, data }) => ({
+          scope,
+          kind,
+          id,
+          data,
+        })),
+      );
+    req.onerror = () => reject(req.error);
+  });
+}
+export async function restoreJob<T>(): Promise<T | null> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction("restore").objectStore("restore").get(1);
+    req.onsuccess = () => resolve(req.result ?? null);
+    req.onerror = () => reject(req.error);
+  });
+}
+export async function prepareRestore(data: unknown): Promise<void> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("restore", "readwrite");
+    tx.objectStore("restore").put(data, 1);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+export async function replaceAll(records: StoredRecord[]): Promise<void> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(["documents", "restore"], "readwrite"),
+      store = tx.objectStore("documents");
+    store.clear();
+    for (const row of records)
+      store.put({
+        ...row,
+        day:
+          typeof row.data === "object" && row.data && "day" in row.data
+            ? String(row.data.day)
+            : "",
+      });
+    tx.objectStore("restore").delete(1);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
 }
 export async function read<T>(
   scope: string,

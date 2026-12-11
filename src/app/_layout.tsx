@@ -1,4 +1,6 @@
 import { CloudProvider } from "../cloud/CloudProvider";
+import React, { useState } from "react";
+import { DataResetContext } from "../backup/ResetContext";
 import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
 import { GochiHand_400Regular } from "@expo-google-fonts/gochi-hand/400Regular";
@@ -8,6 +10,7 @@ import { DMSans_700Bold } from "@expo-google-fonts/dm-sans/700Bold";
 import { ActivityIndicator, View } from "react-native";
 import "../../global.css";
 export default function RootLayout() {
+  const [generation, setGeneration] = useState(0);
   const [loaded, error] = useFonts({
     GochiHand_400Regular,
     DMSans_400Regular,
@@ -27,8 +30,12 @@ export default function RootLayout() {
       </View>
     );
   return (
-    <CloudProvider>
-      <Stack screenOptions={{ headerShown: false }} />
-    </CloudProvider>
+    <DataResetContext.Provider
+      value={() => setGeneration((value) => value + 1)}
+    >
+      <CloudProvider key={generation}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </CloudProvider>
+    </DataResetContext.Provider>
   );
 }

@@ -13,6 +13,11 @@
     },
     "production": {
       "autoIncrement": true
+    },
+    "personal": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
     }
   },
   "submit": {

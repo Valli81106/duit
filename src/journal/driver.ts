@@ -7,7 +7,8 @@ function database() {
       const db = await openDatabaseAsync("duit-journal-v1.db");
       await db.execAsync(`PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;
       CREATE TABLE IF NOT EXISTS documents (scope TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(scope,kind,id));
-      CREATE INDEX IF NOT EXISTS documents_by_kind ON documents(scope,kind);`);
+      CREATE INDEX IF NOT EXISTS documents_by_kind ON documents(scope,kind);
+      CREATE TABLE IF NOT EXISTS restore_job (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);`);
       const columns = await db.getAllAsync<{ name: string }>(
         "PRAGMA table_info(documents)",
       );
@@ -81,4 +82,46 @@ export async function listRange<T>(
     end,
   );
   return rows.map((row) => JSON.parse(row.data));
+}
+
+export async function exportAll(): Promise<StoredRecord[]> {
+  const rows = await (
+    await database()
+  ).getAllAsync<{ scope: string; kind: string; id: string; data: string }>(
+    "SELECT scope,kind,id,data FROM documents ORDER BY scope,kind,id",
+  );
+  return rows.map((row) => ({ ...row, data: JSON.parse(row.data) }));
+}
+export async function restoreJob<T>(): Promise<T | null> {
+  const row = await (
+    await database()
+  ).getFirstAsync<{ data: string }>("SELECT data FROM restore_job WHERE id=1");
+  return row ? JSON.parse(row.data) : null;
+}
+export async function prepareRestore(data: unknown): Promise<void> {
+  await (
+    await database()
+  ).runAsync(
+    "INSERT INTO restore_job(id,data) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
+    JSON.stringify(data),
+  );
+}
+export async function replaceAll(records: StoredRecord[]): Promise<void> {
+  await (
+    await database()
+  ).withExclusiveTransactionAsync(async (tx) => {
+    await tx.runAsync("DELETE FROM documents");
+    for (const row of records)
+      await tx.runAsync(
+        "INSERT INTO documents(scope,kind,id,data,day) VALUES(?,?,?,?,?)",
+        row.scope,
+        row.kind,
+        row.id,
+        JSON.stringify(row.data),
+        typeof row.data === "object" && row.data && "day" in row.data
+          ? String(row.data.day)
+          : null,
+      );
+    await tx.runAsync("DELETE FROM restore_job WHERE id=1");
+  });
 }

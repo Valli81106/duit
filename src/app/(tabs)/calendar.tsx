@@ -134,6 +134,7 @@ export default function CalendarScreen() {
               <Plus size={28} color="black" strokeWidth={2.5} />
             </Pressable>
           </View>
+          <Text style={styles.year}>{month.slice(0, 4)}</Text>
           <View style={styles.monthHeader}>
             <Pressable
               accessibilityRole="button"
@@ -153,7 +154,6 @@ export default function CalendarScreen() {
                   month: "long",
                 })}
               </Text>
-              <Text style={styles.year}>{month.slice(0, 4)}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
@@ -316,8 +316,8 @@ export default function CalendarScreen() {
 }
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingTop: 20, paddingHorizontal: 22, paddingBottom: 135 },
-  topBar: { minHeight: 52, justifyContent: "center", marginBottom: 18 },
+  content: { paddingTop: 12, paddingHorizontal: 22, paddingBottom: 135 },
+  topBar: { minHeight: 52, justifyContent: "center", marginBottom: 2 },
   label: {
     fontFamily: "DMSans_400Regular",
     fontSize: 14,
@@ -336,7 +336,8 @@ const styles = StyleSheet.create({
     fontFamily: "DMSans_400Regular",
     fontSize: 12,
     color: "white",
-    marginTop: 2,
+    textAlign: "center",
+    marginBottom: 2,
   },
   arrow: {
     backgroundColor: "black",
@@ -358,7 +359,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 34 },
+  grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 20 },
   weekCell: {
     width: `${100 / 7}%`,
     height: 38,

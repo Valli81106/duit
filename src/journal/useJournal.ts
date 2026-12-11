@@ -3,6 +3,12 @@ import { AppState } from "react-native";
 import { JournalDraft } from "./draft";
 import { getJournal, saveJournal, subscribeJournal } from "./repository";
 const drafts = new Map<string, JournalDraft>();
+export async function flushJournalDrafts(): Promise<void> {
+  await Promise.all([...drafts.values()].map((draft) => draft.flush()));
+}
+export function clearJournalDrafts(): void {
+  drafts.clear();
+}
 const noopSubscribe = () => () => {};
 const emptySnapshot = { entry: null, dirty: false, saving: false, error: "" };
 export function useJournal(scope: string, day: string, ready: boolean) {

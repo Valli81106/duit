@@ -493,7 +493,7 @@ const styles = StyleSheet.create({
     fontFamily: "DMSans_700Bold",
     fontStyle: "italic",
     fontSize: 16,
-    color: palette.pink,
+    color: "black",
     marginTop: 4,
   },
   week: { flexDirection: "row", marginTop: 18, marginBottom: 26 },

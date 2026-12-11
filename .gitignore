@@ -50,3 +50,4 @@ app-example
 # Exported personal backups
 .backups/
 supabase/.temp/
+*.duitbackup

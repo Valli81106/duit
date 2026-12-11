@@ -19,10 +19,12 @@ export function GradientBackground({
   children,
   glow = false,
   welcome = false,
+  home = false,
 }: {
   children: React.ReactNode;
   glow?: boolean;
   welcome?: boolean;
+  home?: boolean;
 }) {
   const motion = useRef(new Animated.Value(0)).current;
   const { width } = useWindowDimensions();
@@ -58,9 +60,11 @@ export function GradientBackground({
         colors={
           welcome
             ? [palette.blue, "#8089ED", palette.pink]
-            : [palette.blue, palette.blue, palette.pale]
+            : home
+              ? [palette.blue, "#69BEFF", "#FAFCFF"]
+              : [palette.blue, palette.blue, palette.pale]
         }
-        locations={welcome ? [0, 0.48, 1] : [0, 0.43, 1]}
+        locations={welcome ? [0, 0.48, 1] : home ? [0, 0.5, 1] : [0, 0.43, 1]}
         style={StyleSheet.absoluteFill}
       />
       {glow && (

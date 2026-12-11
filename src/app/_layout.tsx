@@ -1,8 +1,10 @@
+import { CloudProvider } from "../cloud/CloudProvider";
 import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
 import { GochiHand_400Regular } from "@expo-google-fonts/gochi-hand/400Regular";
 import { DMSans_400Regular } from "@expo-google-fonts/dm-sans/400Regular";
 import { DMSans_500Medium } from "@expo-google-fonts/dm-sans/500Medium";
+import { DMSans_700Bold } from "@expo-google-fonts/dm-sans/700Bold";
 import { ActivityIndicator, View } from "react-native";
 import "../../global.css";
 export default function RootLayout() {
@@ -10,6 +12,7 @@ export default function RootLayout() {
     GochiHand_400Regular,
     DMSans_400Regular,
     DMSans_500Medium,
+    DMSans_700Bold,
   });
   if (!loaded && !error)
     return (
@@ -23,5 +26,9 @@ export default function RootLayout() {
         <ActivityIndicator color="white" />
       </View>
     );
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <CloudProvider>
+      <Stack screenOptions={{ headerShown: false }} />
+    </CloudProvider>
+  );
 }

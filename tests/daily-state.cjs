@@ -1,0 +1,137 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const path = require("node:path");
+const ts = require("typescript");
+const records = new Map();
+let fail = false;
+const storage = {
+  getAllKeys: async () => [...records.keys()],
+  getItem: async (key) => records.get(key) ?? null,
+  multiGet: async (keys) => keys.map((key) => [key, records.get(key) ?? null]),
+  setItem: async (key, value) => {
+    if (fail) throw Error("disk full");
+    records.set(key, value);
+  },
+  multiSet: async (pairs) => {
+    if (fail) throw Error("disk full");
+    pairs.forEach(([key, value]) => records.set(key, value));
+  },
+};
+const cache = new Map();
+function load(file) {
+  const resolved = path.resolve(file);
+  if (cache.has(resolved)) return cache.get(resolved);
+  const result = {};
+  cache.set(resolved, result);
+  const source = ts.transpileModule(fs.readFileSync(resolved, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  vm.runInNewContext(source, {
+    exports: result,
+    require: (id) =>
+      id.includes("async-storage")
+        ? { __esModule: true, default: storage }
+        : load(path.resolve(path.dirname(resolved), id + ".ts")),
+  });
+  return result;
+}
+(async () => {
+  const dates = load("src/utils/date.ts");
+  const tasks = load("src/storage/tasks.ts");
+  const habits = load("src/storage/habits.ts");
+  const week = dates.weekOf(new Date(2027, 0, 3));
+  assert.equal(dates.dateKey(week[0]), "2026-12-28");
+  assert.equal(dates.dateKey(week[6]), "2027-1-3");
+  const task = {
+    id: "a",
+    label: "Portfolio",
+    dateKey: "2026-12-11",
+    done: false,
+    tag: "work",
+    color: "#FF8A22",
+    subTasks: [
+      { id: "b", label: "Design", done: false, subTasks: [] },
+      { id: "c", label: "Code", done: false, subTasks: [] },
+    ],
+  };
+  const checked = tasks.toggleTask(task);
+  assert.equal(checked.done, true);
+  assert.equal(
+    checked.subTasks.every((sub) => sub.done),
+    true,
+  );
+  assert.equal(task.done, false);
+  const partial = tasks.toggleSubTask(task, "b");
+  assert.equal(partial.done, false);
+  assert.equal(tasks.toggleSubTask(partial, "c").done, true);
+  await tasks.saveTasks([checked], task.dateKey);
+  assert.equal((await tasks.getTasks(task.dateKey))[0].tag, "work");
+  assert.equal((await tasks.getTasks("2026-12-12")).length, 0);
+  const habit = { id: "h", name: "Workout", days: [0, 2, 4] };
+  records.set("duit_habits", JSON.stringify([habit]));
+  records.set(
+    "duit_onboarding_v2",
+    JSON.stringify({ name: "Valli", habits: [habit] }),
+  );
+  const monday = new Date(2026, 0, 5);
+  const oldWeek = dates.weekOf(monday);
+  await habits.saveHabitProgress(dates.dateKey(monday), ["h"], [habit]);
+  await habits.saveHabits([]);
+  assert.equal((await habits.getHabits()).length, 0);
+  assert.equal(
+    JSON.parse(records.get("duit_onboarding_v2")).habits.filter((habit) =>
+      habit.name.trim(),
+    ).length,
+    0,
+  );
+  assert.equal(JSON.parse(records.get("duit_onboarding_v2")).name, "Valli");
+  const history = await habits.getWeekHabits(oldWeek, []);
+  assert.equal(history["2026-1-5"].scheduled[0].name, "Workout");
+  assert.equal(history["2026-1-5"].done[0], "h");
+  const schedule = await habits.getWeekHabits(dates.weekOf(new Date()), [
+    habit,
+  ]);
+  const today = dates.dateKey(new Date());
+  assert.equal(
+    schedule[today].scheduled.length,
+    habit.days.includes((new Date().getDay() + 6) % 7) ? 1 : 0,
+  );
+  const tags = load("src/storage/tags.ts");
+  assert.equal(
+    (await tags.getColorTags())["#FF8A22"],
+    "work",
+    "existing task tags should migrate",
+  );
+  await tags.saveTaggedTasks(
+    [{ ...task, tag: "personal", color: "#FD85DF" }],
+    task.dateKey,
+    { ...task, tag: "personal", color: "#FD85DF" },
+  );
+  assert.equal((await tags.getColorTags())["#FD85DF"], "personal");
+  assert.equal(
+    (await tags.getColorTags())["#FF8A22"],
+    "work",
+    "new associations must preserve other colors",
+  );
+  await tasks.saveTasks([], task.dateKey);
+  assert.equal(
+    (await tags.getColorTags())["#FD85DF"],
+    "personal",
+    "tags must survive task deletion",
+  );
+  await tasks.saveTasks([checked], task.dateKey);
+  fail = true;
+  await assert.rejects(tasks.saveTasks([], task.dateKey), /disk full/);
+  assert.equal(JSON.parse(records.get("tasks-" + task.dateKey)).length, 1);
+  console.log(
+    "PASS: Monday-first dates across years, task completion propagation, tags, date isolation, habit schedule filtering, historical snapshots, deletion persistence, and failed writes",
+  );
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

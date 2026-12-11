@@ -25,5 +25,7 @@ export type Task = {
   label: string;
   done: boolean;
   dateKey: string;
+  tag?: string;
+  color?: string;
   subTasks: SubTask[];
 };

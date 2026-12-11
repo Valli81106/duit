@@ -1,46 +1,51 @@
-# Version 2 onboarding
+# Duit version 2
 
-The redesign uses the supplied logo and icon, Gochi Hand for the splash wordmark, DM Sans for onboarding, and #0892FF / #FD85DF gradients. Shared controls and a single draft model serve the entire setup flow. Existing app tabs are intentionally unchanged.
+## Preview and checks
 
-## Run
+The app targets Expo SDK 58. Run `npm ci`, configure `.env.local` from `.env.example`, then `npm run preview`. Scan the terminal QR with a compatible Expo Go client on the same Wi-Fi. The development server must stay running. A public tunnel can be started with `npx expo start --go --tunnel` when ngrok is available.
 
-- `npm install`
-- `npx expo start --go --tunnel` for a phone preview (requires a compatible Expo Go version, internet access, and the development server to stay running).
-- `npx tsc --noEmit`
-- `node tests/onboarding-storage.cjs`
+Run `npm run typecheck`, `npm run test:storage`, `npm run test:daily`, and `npm run test:journal`. Produce a native JavaScript bundle with `npx expo export --platform android`.
 
-## Behavior
+## Current screens
 
-Splash fades into welcome for new users. Setup collects name, optional events, up to three habits with independent weekdays (Monday = 0), an optional annual theme, and up to five optional goals. The year defaults to the upcoming calendar year. All entered habits require at least one weekday. Schedules are saved only; no notifications are scheduled.
+The branded animated splash and onboarding use the supplied artwork, Gochi Hand, DM Sans, blue #0892FF, and pink #FD85DF. Setup saves name, events, independently scheduled habits, annual theme, and goals. Habit weekdays are stored without scheduling notifications. Development builds replay onboarding with a Skip onboarding option; release builds onboard once.
 
-Draft changes save after a short pause, and Next explicitly waits for saving. Back preserves input. Successful completion writes answers to dedicated keys and existing name/goals/events keys used by the original tabs, then sets the existing onboarding-complete flag. Existing journal and task keys are not modified. Existing events are merged by ID. A save failure leaves setup open for retry.
+Home supports daily tasks/subtasks, saved color/tag associations, percentage completion, and habits from onboarding. Long press tasks, subtasks, or habits for removal. Swiping a habit completes it. The Monday-first week strip is a progress display: only fully completed scheduled days fill, and gaps break the gradient. The quote remains static pending the future quote dataset.
 
-## Cloud recovery is not connected
+Logs open today with a pink gradient and #000DFF text. Text autosaves after 350 ms and flushes on blur, navigation, and backgrounding. The header supports previous/next controls and horizontal swipes. Past days are strictly view-only, with no text editing, photo addition, or photo removal. Photos are copied into permanent app documents on native, displayed as overlapping tilted cards, and recorded individually during a multi-photo import. Tap a photo to open the full-screen gallery, swipe between photos, or use the navigation arrows. Today’s photos can be removed with confirmation; the removal autosaves and updates the calendar thumbnail. Earlier immutable revisions and their photo bytes remain retained for recovery. Text and photo content have a reduced left inset. New-day detection runs on resume and periodically while open.
 
-All answers remain local. Reinstall recovery requires a separately configured cloud service with login, private per-user records, private media storage, and tested backups/restoration. Google or Apple login alone does not store these answers. This integration was deferred by the user.
+Kalendar starts in December 2026 with Monday-first dates. It loads one month at a time using an indexed date query. A date with a photo shows only the image, without a number overlay. Today always has a pink outline. Event dates use the first event’s color as their circle fill and white numbers; additional event colors remain visible as dots. A selected day other than today has a blue outline. Photo dates retain the photo above the event fill. The larger pink add-event action sits at the top-right; editable event rows appear below. Read opens the selected day's journal. Profile remains a shared placeholder.
 
-## Preview limitations
+The bottom navigation is a floating glass-style capsule with persistent labels, selected-tab highlighting, safe-area spacing, and 48-point-or-larger tab targets. It uses native Expo Liquid Glass when available on iOS 26+, a translucent gradient material on Android/older iOS, and backdrop blur on web. Reduce Transparency uses an opaque background where the platform exposes that setting. Actual native glass appearance needs an iPhone check. The design follows Apple’s tab bar and materials guidance (https://developer.apple.com/design/human-interface-guidelines/tab-bars and https://developer.apple.com/design/human-interface-guidelines/materials).
 
-Expo Go's own installed icon cannot be replaced by project configuration. The supplied icon is configured for native builds and web; a rebuilt APK is required to verify the launcher icon and native launch screen. The animated splash inside the app works in Expo Go. Already-onboarded standalone app users go to their existing home after the splash; the original tab designs are pending separate designs.
+Lucide icons use individual imports. Shared journal, calendar, photo, persistence, and cloud modules avoid separate implementations of the same records.
 
-For a full setup preview without deleting existing records, open the `/onboarding/welcome` route. Expo Go and the installed standalone APK have separate app data.
+## Storage and recovery
 
-## Validation and remaining work
+Native journal records and append-only revisions use SQLite with WAL, full synchronous writes, and transactions. Photo metadata stores stable relative filenames; photo bytes live in app documents, outside the picker cache. Web previews use IndexedDB and persist photo bytes as blobs. Original legacy AsyncStorage entries are retained during migration. Missing legacy photos remain flagged with their original URI for recovery attempts.
 
-TypeScript checks, Android production bundle export, and the storage regression checks pass. The mobile-sized web preview was exercised through event creation, independent habit weekdays, Back, page reload/draft restoration, theme, a single goal, and successful completion. Native device appearance still needs user review in Expo Go; native launcher/splash need a rebuilt APK.
+The live Supabase project is `bcbinxlsymawoqjnrqyw` in the Duit organization. This machine's `.env.local` contains its public URL and publishable key and is ignored by Git. Another checkout or build environment must provide both EXPO_PUBLIC variables. Never put a service-role/secret key in the app.
 
-The public Expo tunnel timed out twice in this environment. Use `npm run preview` for the same-Wi-Fi QR; `npx expo start --go --tunnel` can be retried when the tunnel provider is reachable. Keep the server running while previewing. The project is on Expo SDK 54 and needs a compatible Expo Go client.
+Tap the backup status in Logs or Kalendar to sign in. The current Free project's email template sends a sign-in link: long-press the original email link, copy it, and paste it into Duit. Opening the link in a browser can consume it; request a new link if needed. Numeric email codes are also supported if the email template is changed later. The default Supabase email service is restricted and intended for testing; use an organization member's email for now. Custom SMTP is needed before supporting arbitrary users reliably.
 
-Dependency audit currently reports 52 advisories, including critical transitive dependencies `cross-spawn`, `shell-quote`, and `tar`. These require a separate dependency maintenance pass; no blanket or breaking `npm audit fix --force` was applied. Expo CLI also recommends SDK-compatible patch updates for Expo, constants, font, and router. The app has not been declared security-audited or ready for public release.
+A device is bound to one account to prevent mixed-account records. Local work remains available offline, including after session expiry. When signed in, the app retries queued revisions on changes, foregrounding, and periodically. Photos upload before the journal revision is marked backed up. Each immutable photo has an account-prefixed UUID path. A failed upload leaves its local revision pending.
 
-## SDK 59 upgrade
+On a new installation, signing in restores cloud journals/events and saved Home/onboarding state. Cloud profile/settings replace fresh setup answers once per installation; a SQLite snapshot retains the prior local values. Later launches preserve offline edits. Pending journal edits are not overwritten by cloud reads. This is intended for personal use; simultaneous editing on multiple devices has no conflict-resolution UI. Revision histories retain earlier contents, but recovering an earlier revision currently requires developer support.
 
-Upgraded Expo to SDK 59, React Native to 0.89, React to 19.3, and aligned Expo/native dependencies with the SDK compatibility list. Updated ScrollView ref typing, tab icon color handling, and the image picker media-type option. Updated the storage test mock for TypeScript 6 module interoperability. SDK dependency check, TypeScript, storage regression checks, and Android export pass. Preview runs on the same-Wi-Fi address shown by Expo CLI. Earlier SDK 54 compatibility notes above describe the original implementation and are superseded by this upgrade.
+## Live backend and security
 
-## SDK 58 Expo Go preview
+The schema is recorded in `supabase/migrations/20261211170759_private_journals.sql` and was applied through the dashboard SQL editor. Dashboard application does not automatically register CLI migration history; reconcile migration history before adopting CLI deployment on this existing project.
 
-Downgraded the project from SDK 59 to SDK 58 to match the user's installed Play Store Expo Go client. All supported dependencies are aligned with SDK 58's bundled compatibility list, including React Native 0.88.2. The SDK 59 note above is historical; SDK 58 is now the active target. TypeScript, storage regression checks, and dependency compatibility checks pass.
+The three version tables have row-level security and authenticated owner-only select/insert policies. Latest-record views use security_invoker. Clients cannot update or delete version rows. The private journal-photos bucket restricts access to the authenticated account's folder and allows image formats up to 25 MB. Native sessions use chunked SecureStore; web preview sessions use browser storage. Journal content is private under database/storage policies, but is not end-to-end encrypted. Anyone with project administrator access can access its records.
 
-## Developer onboarding review
+Verified live: anonymous API access is blocked; a rolled-back two-account SQL test confirmed owner isolation; views use security_invoker; the photo bucket is private. No security advisor findings were present; fresh-table unused-index notices are expected. Run `node scripts/check-cloud-access.mjs` to repeat public-key denial checks. This is scoped validation, not a full security audit.
 
-Development mode (including this Expo Go preview) starts at welcome after the splash, retaining saved answers while resetting the review to its first step. A development-only Skip onboarding control on welcome and question screens opens home without marking setup complete. Release builds retain the normal completion check: new users onboard once, and completed users go home on subsequent launches. The skip control is absent in release builds.
+## Backup limits and independent copies
+
+Local app documents and SQLite are removed by uninstalling. Cloud recovery protects only data that has finished uploading. Wait for a completed cloud backup before deleting the app. A real sign-in, photo upload, and reinstall/restore test on the user's phone is still required; automated synchronization tests use a simulated backend.
+
+Supabase sync is not an independent disaster-recovery backup. Provider database backups alone do not include Storage object bytes. `scripts/backup-supabase.mjs` exports all three version tables and photo files, checks referenced photos and SHA-256 hashes, and writes a completion manifest. Run it only in a trusted server/desktop shell with SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY set, and pass a destination on an independent encrypted drive. Never commit exports or privileged credentials. No independent backup schedule or destination has been configured. Avoid editing during export because separate API reads are not a single transactional snapshot. Exports do not include Auth users and are not a complete project clone; restoration needs the appropriate account mapping and a tested recovery procedure.
+
+## Verification and remaining review
+
+TypeScript, onboarding/daily/journal regression checks, native bundle export, and live anonymous-denial checks pass. A phone-sized web preview verified autosave across navigation/reload, overlapping photo persistence, the calendar thumbnail, and strictly read-only past logs, full-screen photo navigation, and persistent photo removal. Native photo permissions, swipe/keyboard behavior, real email sign-in, and actual reinstall recovery still need phone review. Expo Go's own launcher icon cannot change; the supplied app icon requires a rebuilt standalone APK.

@@ -1,43 +1,44 @@
+import { SubTask, Task } from "../types";
+export type { SubSubTask, SubTask, Task } from "../types";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
-export type SubSubTask = {
-  id: string;
-  label: string;
-  done: boolean;
-};
-
-export type SubTask = {
-  id: string;
-  label: string;
-  done: boolean;
-  subTasks: SubSubTask[];
-};
-
-export type Task = {
-  id: string;
-  label: string;
-  done: boolean;
-  dateKey: string;
-  subTasks: SubTask[];
-};
-
-export const getTodayKey = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-};
-
-const getStorageKey = (dateKey: string) => `tasks-${dateKey}`;
-
-export async function getTasks(dateKey?: string): Promise<Task[]> {
-  const key = getStorageKey(dateKey ?? getTodayKey());
-  const data = await AsyncStorage.getItem(key);
-  return data ? JSON.parse(data) : [];
+import { dateKey } from "../utils/date";
+export const getTodayKey = () => dateKey(new Date());
+export async function getTasks(day = getTodayKey()): Promise<Task[]> {
+  const raw = await AsyncStorage.getItem(`tasks-${day}`);
+  return raw ? JSON.parse(raw) : [];
 }
-
-export async function saveTasks(
-  tasks: Task[],
-  dateKey?: string,
-): Promise<void> {
-  const key = getStorageKey(dateKey ?? getTodayKey());
-  await AsyncStorage.setItem(key, JSON.stringify(tasks));
+export const saveTasks = (tasks: Task[], day = getTodayKey()) =>
+  AsyncStorage.setItem(`tasks-${day}`, JSON.stringify(tasks));
+export const makeId = () =>
+  `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+export function toggleTask(task: Task): Task {
+  const done = !task.done;
+  return {
+    ...task,
+    done,
+    subTasks: task.subTasks.map((sub) => ({
+      ...sub,
+      done,
+      subTasks: sub.subTasks.map((child) => ({ ...child, done })),
+    })),
+  };
+}
+export function toggleSubTask(task: Task, id: string): Task {
+  const subTasks: SubTask[] = task.subTasks.map((sub) =>
+    sub.id === id
+      ? {
+          ...sub,
+          done: !sub.done,
+          subTasks: sub.subTasks.map((child) => ({
+            ...child,
+            done: !sub.done,
+          })),
+        }
+      : sub,
+  );
+  return {
+    ...task,
+    subTasks,
+    done: subTasks.length > 0 && subTasks.every((sub) => sub.done),
+  };
 }

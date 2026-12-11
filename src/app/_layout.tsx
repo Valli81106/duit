@@ -1,3 +1,4 @@
+import { CloudProvider } from "../cloud/CloudProvider";
 import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
 import { GochiHand_400Regular } from "@expo-google-fonts/gochi-hand/400Regular";
@@ -25,5 +26,9 @@ export default function RootLayout() {
         <ActivityIndicator color="white" />
       </View>
     );
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <CloudProvider>
+      <Stack screenOptions={{ headerShown: false }} />
+    </CloudProvider>
+  );
 }

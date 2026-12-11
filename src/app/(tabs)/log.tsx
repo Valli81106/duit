@@ -16,7 +16,6 @@ import {
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import Pencil from "lucide-react-native/icons/pencil";
 import Images from "lucide-react-native/icons/images";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
@@ -35,15 +34,17 @@ import {
 } from "../../journal/dates";
 import { useJournal } from "../../journal/useJournal";
 import { PhotoStack } from "../../journal/Photos";
+import { PhotoGallery } from "../../journal/PhotoGallery";
 import { storePhoto } from "../../journal/media";
 import { Photo } from "../../journal/types";
 export default function LogScreen() {
   const cloud = useCloud();
   const params = useLocalSearchParams<{ day?: string; request?: string }>();
   const [day, setDay] = useState(() => dayString()),
-    [editing, setEditing] = useState(true),
+    [galleryIndex, setGalleryIndex] = useState<number | null>(null),
     [adding, setAdding] = useState(false),
     [error, setError] = useState("");
+  const editing = day === dayString();
   const journal = useJournal(cloud.scope, day, cloud.ready);
   const current = useRef({ day, controller: journal.controller, adding });
   current.current = { day, controller: journal.controller, adding };
@@ -57,7 +58,7 @@ export default function LogScreen() {
       Keyboard.dismiss();
       const target = clampDay(next);
       setDay(target);
-      setEditing(target === dayString());
+      setGalleryIndex(null);
       setError("");
       scroll.current?.scrollTo({ y: 0, animated: false });
     } catch {
@@ -116,7 +117,7 @@ export default function LogScreen() {
     }),
   ).current;
   const addPhotos = async () => {
-    if (adding || !journal.controller || !editing) return;
+    if (adding || !journal.controller || day !== dayString()) return;
     setAdding(true);
     setError("");
     try {
@@ -136,6 +137,8 @@ export default function LogScreen() {
       if (result.canceled) return;
       const controller = journal.controller;
       for (const asset of result.assets) {
+        if (day !== dayString())
+          throw Error("This day has ended. Past logs are view-only.");
         if (asset.fileSize && asset.fileSize > 25 * 1024 * 1024)
           throw Error(
             "That photo is larger than 25 MB. Other imported photos are already saved.",
@@ -159,6 +162,8 @@ export default function LogScreen() {
           );
         const photo: Photo = { id, fileName: `${id}.${ext}`, mimeType };
         await storePhoto(asset.uri, photo);
+        if (day !== dayString())
+          throw Error("This day has ended. Past logs are view-only.");
         controller.change({
           photos: [...controller.getSnapshot().entry.photos, photo],
         });
@@ -173,6 +178,17 @@ export default function LogScreen() {
     } finally {
       setAdding(false);
     }
+  };
+  const deletePhoto = async (photo: Photo) => {
+    if (day !== dayString()) throw Error("Past logs are view-only.");
+    const controller = journal.controller;
+    if (!controller) throw Error("Log is still loading.");
+    controller.change({
+      photos: controller
+        .getSnapshot()
+        .entry.photos.filter((item) => item.id !== photo.id),
+    });
+    await controller.flush();
   };
   const entry = journal.entry;
   return (
@@ -223,17 +239,8 @@ export default function LogScreen() {
                   : ""}
             </Text>
           </View>
-          <View style={styles.fab}>
-            {!editing ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Edit this past log"
-                onPress={() => setEditing(true)}
-                style={styles.fabButton}
-              >
-                <Pencil size={21} color="black" />
-              </Pressable>
-            ) : (
+          {editing && (
+            <View style={styles.fab}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Add photos to this log"
@@ -247,8 +254,8 @@ export default function LogScreen() {
                   <Images size={22} color="black" />
                 )}
               </Pressable>
-            )}
-          </View>
+            </View>
+          )}
           {!cloud.ready || journal.loading ? (
             <View style={styles.loading}>
               {cloud.error ? (
@@ -277,7 +284,11 @@ export default function LogScreen() {
               showsVerticalScrollIndicator={false}
             >
               {entry && entry.photos.length > 0 && (
-                <PhotoStack photos={entry.photos} scope={cloud.scope} />
+                <PhotoStack
+                  photos={entry.photos}
+                  scope={cloud.scope}
+                  onOpen={setGalleryIndex}
+                />
               )}
               {editing ? (
                 <TextInput
@@ -285,7 +296,10 @@ export default function LogScreen() {
                   multiline
                   editable={!adding}
                   value={entry?.text ?? ""}
-                  onChangeText={(text) => journal.controller?.change({ text })}
+                  onChangeText={(text) => {
+                    if (day === dayString())
+                      journal.controller?.change({ text });
+                  }}
                   onBlur={() =>
                     void journal.controller?.flush().catch(() => {})
                   }
@@ -318,6 +332,15 @@ export default function LogScreen() {
                 </View>
               )}
             </ScrollView>
+          )}
+          {galleryIndex !== null && entry && (
+            <PhotoGallery
+              photos={entry.photos}
+              scope={cloud.scope}
+              initialIndex={galleryIndex}
+              onClose={() => setGalleryIndex(null)}
+              onDelete={editing ? deletePhoto : undefined}
+            />
           )}
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -364,7 +387,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   content: {
-    paddingHorizontal: 36,
+    paddingLeft: 18,
+    paddingRight: 24,
     paddingTop: 10,
     paddingBottom: 140,
     flexGrow: 1,
@@ -376,6 +400,7 @@ const styles = StyleSheet.create({
     color: JOURNAL_BLUE,
     textAlignVertical: "top",
     minHeight: 300,
+    paddingHorizontal: 0,
     paddingTop: 12,
     paddingBottom: 40,
   },

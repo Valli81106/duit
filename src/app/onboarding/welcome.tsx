@@ -38,8 +38,8 @@ const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const EVENT_COLORS = ["#C82D39", "#FD85DF", "#0892FF", "#2E9066", "#A46BE5"];
 const TITLES = [
   "",
-  "Hi there,\nWhat do we call you?",
-  "The first thing for duit is\nto plan ahead.",
+  "Hi there, what do we call you?",
+  "The first thing for duit is to plan ahead.",
   "What habits do you want to include in your life",
   "",
   "",
@@ -130,7 +130,7 @@ function Field({
 export default function WelcomeScreen() {
   const { width } = useWindowDimensions();
   const subtitleSize = Math.min(20, (width - 40) / 18);
-  const habitTitleSize = Math.min(29, (width - 48) / 12.3);
+  const headingSize = Math.min(29, (width - 48) / 12.3);
   const [data, setData] = useState<OnboardingData>(createDraft);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -340,9 +340,9 @@ export default function WelcomeScreen() {
     );
   const title =
     step === 4
-      ? `What is your theme for\n${data.year}?`
+      ? `What is your theme for ${data.year}?`
       : step === 5
-        ? `What are your top 3–5\npriority goals for ${data.year}?`
+        ? `What are your top 3–5 priority goals for ${data.year}?`
         : TITLES[step];
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const offset = (new Date(year, month, 1).getDay() + 6) % 7;
@@ -368,9 +368,9 @@ export default function WelcomeScreen() {
             <Text
               style={[
                 styles.title,
-                step === 3 && {
-                  fontSize: habitTitleSize,
-                  lineHeight: Math.ceil(habitTitleSize * 1.3),
+                {
+                  fontSize: headingSize,
+                  lineHeight: Math.ceil(headingSize * 1.3),
                 },
               ]}
             >

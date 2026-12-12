@@ -51,3 +51,6 @@ app-example
 .backups/
 supabase/.temp/
 *.duitbackup
+
+# Downloaded signed APKs are kept locally, not in Git history.
+/releases/*.apk

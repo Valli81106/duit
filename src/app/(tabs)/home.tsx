@@ -23,6 +23,7 @@ import {
   getWeekHabits,
   saveHabitProgress,
   saveHabits,
+  getLongestHabitStreak,
 } from "../../storage/habits";
 import { Habit } from "../../storage/setup";
 import { Task } from "../../types";
@@ -36,6 +37,7 @@ import { HabitRow } from "../../components/HabitRow";
 import { DeletePrompt } from "../../components/DeletePrompt";
 import { TaskText } from "../../components/TaskText";
 import { LifeReviewPrompt } from "../../components/LifeReviewPrompt";
+import { StreakIcon } from "../../components/StreakIcon";
 import {
   getDailyTasks as getTasks,
   saveDailyTasks as saveTasks,
@@ -81,6 +83,7 @@ export default function HomeScreen() {
   const day = dateKey(today);
   const dates = weekOf(today);
   const [name, setName] = useState("there");
+  const [longestStreak, setLongestStreak] = useState<number | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [week, setWeek] = useState<Record<string, DailyHabits>>({});
@@ -102,14 +105,17 @@ export default function HomeScreen() {
     setLoading(true);
     setError("");
     try {
-      const [savedName, savedTasks, savedHabits] = await Promise.all([
-        getName(),
-        getTasks(day),
-        getHabits(),
-      ]);
+      const [savedName, savedTasks, savedHabits, savedStreak] =
+        await Promise.all([
+          getName(),
+          getTasks(day),
+          getHabits(),
+          getLongestHabitStreak(),
+        ]);
       const savedWeek = await getWeekHabits(weekOf(today), savedHabits);
       if (request !== generation.current) return;
       setName(savedName);
+      setLongestStreak(savedStreak);
       setTasks(savedTasks);
       setHabits(savedHabits);
       setWeek(savedWeek);
@@ -205,6 +211,10 @@ export default function HomeScreen() {
           ...current,
           [day]: { scheduled: active, done: updated },
         }));
+        // Keep the same lifetime streak shown on Profile in sync after a swipe.
+        await getLongestHabitStreak()
+          .then(setLongestStreak)
+          .catch(() => {});
       }),
     );
   const deleteTask = (task: Task) =>
@@ -221,15 +231,27 @@ export default function HomeScreen() {
         >
           <View style={styles.header}>
             <Text style={styles.greeting}>Hi {name}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add a task or habit"
-              disabled={loading || busy || !!error}
-              onPress={() => setEditor({ task: null, day })}
-              style={styles.plus}
-            >
-              <Plus size={23} color="black" strokeWidth={2.5} />
-            </Pressable>
+            <View style={styles.headerActions}>
+              {longestStreak !== null && (
+                <View
+                  accessible
+                  accessibilityLabel={`Longest habit streak: ${longestStreak} days`}
+                  style={styles.streakBadge}
+                >
+                  <Text style={styles.streakCount}>{longestStreak}</Text>
+                  <StreakIcon size={26} />
+                </View>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add a task or habit"
+                disabled={loading || busy || !!error}
+                onPress={() => setEditor({ task: null, day })}
+                style={styles.plus}
+              >
+                <Plus size={23} color="black" strokeWidth={2.5} />
+              </Pressable>
+            </View>
           </View>
           <Text style={styles.quote}>{dailyQuote(today)}</Text>
           <View style={styles.week}>
@@ -486,6 +508,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 12 },
+  streakBadge: { flexDirection: "row", alignItems: "center", gap: 2 },
+  streakCount: { fontFamily: "DMSans_700Bold", fontSize: 19, color: "#080808" },
   greeting: {
     fontFamily: "DMSans_400Regular",
     fontSize: 38,

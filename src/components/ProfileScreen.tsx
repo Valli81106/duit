@@ -20,7 +20,7 @@ import Minus from "lucide-react-native/icons/minus";
 import X from "lucide-react-native/icons/x";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Flame from "lucide-react-native/icons/flame";
+import { StreakIcon } from "./StreakIcon";
 import ListChecks from "lucide-react-native/icons/list-checks";
 import Logo from "../../assets/branding/duitlogo.svg";
 import { GradientBackground, palette } from "./GradientBackground";
@@ -246,12 +246,7 @@ export default function ProfileScreen() {
                     >
                       {stats.streak}
                     </Text>
-                    <Flame
-                      size={29}
-                      color="#A73713"
-                      fill="#FFAE37"
-                      strokeWidth={2.5}
-                    />
+                    <StreakIcon />
                   </View>
                   <Text style={styles.statLabel}>day longest{"\n"}streak</Text>
                 </View>

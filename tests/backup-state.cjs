@@ -201,6 +201,38 @@ function load(file) {
   );
   values.set("doit_goals", '["Build Duit"]');
   values.set("duit_year_theme", '{"theme":"Focus","year":2027}');
+  const ledgerData = JSON.stringify({
+    version: 1,
+    entries: [
+      {
+        task: {
+          id: "carried",
+          label: "Build",
+          done: false,
+          dateKey: "2026-12-10",
+          subTasks: [],
+        },
+        createdOn: "2026-12-10",
+        completedOn: null,
+        deleted: false,
+      },
+    ],
+  });
+  const wheelData = JSON.stringify({
+    version: 1,
+    reviews: [
+      {
+        id: "review-1",
+        reviewedOn: "2026-12-11T12:00:00Z",
+        sections: [
+          { id: "health", name: "Health", color: "#FD85DF", score: 7 },
+          { id: "work", name: "Work", color: "#0892FF", score: 4 },
+        ],
+      },
+    ],
+  });
+  values.set("duit_task_ledger", ledgerData);
+  values.set("duit_life_reviews", wheelData);
   values.set("duit_color_tags", '{"pink":"personal"}');
   values.set(
     "log-2026-11-01",
@@ -269,6 +301,8 @@ function load(file) {
   assert.equal(manifest.format, "duit-backup");
   const checked = await service.inspectBackup(backup, password, () => {});
   assert.equal(checked.snapshot.storage.doit_user_name, "Valli 🦋");
+  assert.equal(checked.snapshot.storage.duit_task_ledger, ledgerData);
+  assert.equal(checked.snapshot.storage.duit_life_reviews, wheelData);
   assert.equal(checked.snapshot.storage["sb-project-auth-token"], undefined);
   assert.equal(checked.snapshot.storage.duit_password, undefined);
   assert.equal(checked.snapshot.storage.duit_cloud_account, undefined);
@@ -334,6 +368,8 @@ function load(file) {
     /missing a photo/,
   );
   values.set("doit_user_name", "Changed after export");
+  values.set("duit_task_ledger", JSON.stringify({ version: 1, entries: [] }));
+  values.set("duit_life_reviews", JSON.stringify({ version: 1, reviews: [] }));
   values.set("tasks-2026-12-12", '[{"id":"new-task"}]');
   await repo.saveJournal("device", {
     ...repo.emptyJournal("2026-12-12"),
@@ -342,6 +378,8 @@ function load(file) {
   });
   await service.restoreBackup(checked, "device", null, password, () => {});
   assert.equal(values.get("doit_user_name"), "Valli 🦋");
+  assert.equal(values.get("duit_task_ledger"), ledgerData);
+  assert.equal(values.get("duit_life_reviews"), wheelData);
   assert.equal(values.has("tasks-2026-12-12"), false);
   assert.equal(values.get("sb-project-auth-token"), "SECRET NEVER EXPORT");
   assert.equal(values.has("duit_cloud_account"), false);
@@ -436,10 +474,18 @@ function load(file) {
   );
   await service.discardPrepared(checked);
   await service.discardPrepared(undo);
-  if(process.env.DUIT_BACKUP_UI_FIXTURE){
-    const entry=await repo.getJournal('device','2026-12-11');files.set('photo:'+entry.photos[0].fileName,new Uint8Array(fs.readFileSync('assets/branding/icon.png')));
-    values.set('doit_user_name','Backup preview');
-    const fixture=await service.createBackup('device',password,()=>{});fs.writeFileSync(process.env.DUIT_BACKUP_UI_FIXTURE,files.get(fixture.uri));
+  if (process.env.DUIT_BACKUP_UI_FIXTURE) {
+    const entry = await repo.getJournal("device", "2026-12-11");
+    files.set(
+      "photo:" + entry.photos[0].fileName,
+      new Uint8Array(fs.readFileSync("assets/branding/icon.png")),
+    );
+    values.set("doit_user_name", "Backup preview");
+    const fixture = await service.createBackup("device", password, () => {});
+    fs.writeFileSync(
+      process.env.DUIT_BACKUP_UI_FIXTURE,
+      files.get(fixture.uri),
+    );
   }
   console.log(
     "PASS: encrypted streaming backup, independent AES-GCM verification, all settings/tasks/habits/events, Unicode journals, current/historical/legacy photo bytes, password and corruption rejection, path validation, credential exclusion, full restore, recovery copy, interrupted preferences and transactional SQLite recovery, account isolation, and verified external save",

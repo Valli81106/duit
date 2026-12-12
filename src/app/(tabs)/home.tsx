@@ -16,12 +16,7 @@ import CircleCheck from "lucide-react-native/icons/circle-check";
 import Svg, { Circle as SvgCircle } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import { getName } from "../../storage/onboarding";
-import {
-  getTasks,
-  saveTasks,
-  toggleTask,
-  toggleSubTask,
-} from "../../storage/tasks";
+import { toggleTask, toggleSubTask } from "../../storage/tasks";
 import {
   DailyHabits,
   getHabits,
@@ -39,7 +34,11 @@ import {
 import { TaskSheet } from "../../components/TaskSheet";
 import { HabitRow } from "../../components/HabitRow";
 import { DeletePrompt } from "../../components/DeletePrompt";
-import { saveTaggedTasks } from "../../storage/tags";
+import {
+  getDailyTasks as getTasks,
+  saveDailyTasks as saveTasks,
+} from "../../storage/taskLedger";
+import { dailyQuote } from "../../utils/quote";
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 function CompletionRing({ tasks }: { tasks: Task[] }) {
   const completed = tasks.filter((task) => task.done).length;
@@ -222,7 +221,7 @@ export default function HomeScreen() {
             <Text style={styles.greeting}>Hi {name}</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Add a task"
+              accessibilityLabel="Add a task or habit"
               disabled={loading || busy || !!error}
               onPress={() => setEditor({ task: null, day })}
               style={styles.plus}
@@ -230,7 +229,7 @@ export default function HomeScreen() {
               <Plus size={23} color="black" strokeWidth={2.5} />
             </Pressable>
           </View>
-          <Text style={styles.quote}>nothing changes if nothing changes</Text>
+          <Text style={styles.quote}>{dailyQuote(today)}</Text>
           <View style={styles.week}>
             {streaks.map((streak) => (
               <LinearGradient
@@ -430,13 +429,26 @@ export default function HomeScreen() {
           task={editor.task}
           day={editor.day}
           onClose={() => setEditor(null)}
+          onSaveHabit={async (habit) => {
+            await mutate(async () => {
+              const saved = await getHabits();
+              const updated = [
+                ...saved.filter((item) => item.id !== habit.id),
+                habit,
+              ];
+              const updatedWeek = await getWeekHabits(dates, updated);
+              await saveHabits(updated);
+              setHabits(updated);
+              setWeek(updatedWeek);
+            });
+          }}
           onSave={async (task) => {
             await mutate(async () => {
               const saved = await getTasks(editor.day);
               const updated = editor.task
                 ? saved.map((item) => (item.id === task.id ? task : item))
                 : [...saved, task];
-              await saveTasks(updated, editor.day);
+              await saveTasks(updated, editor.day, task);
               if (editor.day === day) setTasks(updated);
             });
           }}

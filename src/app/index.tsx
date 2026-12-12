@@ -33,7 +33,7 @@ export default function Index() {
     };
   }, [opacity]);
   return (
-    <GradientBackground glow>
+    <GradientBackground flow>
       <Animated.View style={[styles.center, { opacity }]}>
         <Logo width={195} height={148} />
         <Text style={styles.word}>duit</Text>

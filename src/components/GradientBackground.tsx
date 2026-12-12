@@ -8,7 +8,6 @@ import {
   Easing,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Defs, RadialGradient, Stop, Ellipse } from "react-native-svg";
 
 export const palette = {
   blue: "#0892FF",
@@ -18,13 +17,11 @@ export const palette = {
 };
 export function GradientBackground({
   children,
-  glow = false,
   welcome = false,
   home = false,
   flow = false,
 }: {
   children: React.ReactNode;
-  glow?: boolean;
   welcome?: boolean;
   home?: boolean;
   flow?: boolean;
@@ -32,23 +29,24 @@ export function GradientBackground({
   const motion = useRef(new Animated.Value(0)).current;
   const { width, height } = useWindowDimensions();
   useEffect(() => {
+    if (!flow) return;
     let loop: Animated.CompositeAnimation | undefined;
     let disposed = false;
     const animate = (reduce: boolean) => {
       loop?.stop();
       motion.setValue(0);
-      if (disposed || reduce || (!glow && !flow)) return;
+      if (disposed || reduce) return;
       loop = Animated.loop(
         Animated.sequence([
           Animated.timing(motion, {
             toValue: 1,
-            duration: flow ? 12000 : 3300,
+            duration: 3000,
             easing: Easing.inOut(Easing.sin),
             useNativeDriver: true,
           }),
           Animated.timing(motion, {
             toValue: 0,
-            duration: flow ? 12000 : 3300,
+            duration: 3000,
             easing: Easing.inOut(Easing.sin),
             useNativeDriver: true,
           }),
@@ -68,7 +66,7 @@ export function GradientBackground({
       loop?.stop();
       subscription.remove();
     };
-  }, [glow, flow, motion]);
+  }, [flow, motion]);
   return (
     <View style={styles.root}>
       <LinearGradient
@@ -128,56 +126,10 @@ export function GradientBackground({
           />
         </Animated.View>
       )}
-      {glow && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.glow,
-            {
-              transform: [
-                {
-                  translateX: motion.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [-28, 28],
-                  }),
-                },
-                {
-                  scale: motion.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.9, 1.18],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          <Svg width={width} height={430} viewBox="0 0 400 430">
-            <Defs>
-              <RadialGradient id="pink">
-                <Stop offset="0" stopColor={palette.pink} stopOpacity="1" />
-                <Stop
-                  offset="0.45"
-                  stopColor={palette.pink}
-                  stopOpacity="0.85"
-                />
-                <Stop offset="1" stopColor={palette.pink} stopOpacity="0" />
-              </RadialGradient>
-            </Defs>
-            <Ellipse cx="200" cy="215" rx="200" ry="175" fill="url(#pink)" />
-          </Svg>
-        </Animated.View>
-      )}
       {children}
     </View>
   );
 }
 const styles = StyleSheet.create({
   root: { flex: 1, overflow: "hidden" },
-  glow: {
-    position: "absolute",
-    top: "18%",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
 });

@@ -67,6 +67,8 @@ export function validateSnapshot(value: unknown, files: Set<string>): Snapshot {
         "duit_onboarding_v2",
         "duit_color_tags",
         "duit_year_theme",
+        "duit_task_ledger",
+        "duit_life_reviews",
         "doit_goals",
         "doit_calendar_events",
         "goal_progress",
@@ -79,6 +81,14 @@ export function validateSnapshot(value: unknown, files: Set<string>): Snapshot {
       !Array.isArray(JSON.parse(val))
     )
       throw Error("Backup contains invalid list data.");
+    if (key === "duit_task_ledger" || key === "duit_life_reviews") {
+      const data = JSON.parse(val);
+      if (
+        data.version !== 1 ||
+        !Array.isArray(key === "duit_task_ledger" ? data.entries : data.reviews)
+      )
+        throw Error("Backup contains unsupported profile or task history.");
+    }
     if (key.startsWith("log-")) {
       const legacy = JSON.parse(val);
       if (

@@ -12,7 +12,7 @@ import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Plus from "lucide-react-native/icons/plus";
 import Circle from "lucide-react-native/icons/circle";
-import CircleCheck from "lucide-react-native/icons/circle-check";
+import Check from "lucide-react-native/icons/check";
 import Svg, { Circle as SvgCircle } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import { getName } from "../../storage/onboarding";
@@ -34,6 +34,8 @@ import {
 import { TaskSheet } from "../../components/TaskSheet";
 import { HabitRow } from "../../components/HabitRow";
 import { DeletePrompt } from "../../components/DeletePrompt";
+import { TaskText } from "../../components/TaskText";
+import { LifeReviewPrompt } from "../../components/LifeReviewPrompt";
 import {
   getDailyTasks as getTasks,
   saveDailyTasks as saveTasks,
@@ -331,7 +333,11 @@ export default function HomeScreen() {
                           style={styles.check}
                         >
                           {task.done ? (
-                            <CircleCheck size={17} color="black" />
+                            <Check
+                              size={21}
+                              color="#080808"
+                              strokeWidth={3.5}
+                            />
                           ) : (
                             <Circle size={16} color="black" />
                           )}
@@ -344,14 +350,7 @@ export default function HomeScreen() {
                           onLongPress={() => deleteTask(task)}
                           style={styles.taskLabel}
                         >
-                          <Text
-                            style={[
-                              styles.taskText,
-                              task.done && styles.struck,
-                            ]}
-                          >
-                            {task.label}
-                          </Text>
+                          <TaskText text={task.label} done={task.done} />
                           {!!task.tag && (
                             <View
                               style={[
@@ -403,15 +402,15 @@ export default function HomeScreen() {
                           style={styles.subRow}
                         >
                           {sub.done ? (
-                            <CircleCheck size={12} color="black" />
+                            <Check
+                              size={16}
+                              color="#080808"
+                              strokeWidth={3.5}
+                            />
                           ) : (
                             <Circle size={11} color="black" />
                           )}
-                          <Text
-                            style={[styles.subText, sub.done && styles.struck]}
-                          >
-                            {sub.label}
-                          </Text>
+                          <TaskText text={sub.label} done={sub.done} small />
                         </Pressable>
                       ))}
                     </View>
@@ -475,6 +474,7 @@ export default function HomeScreen() {
             });
         }}
       />
+      <LifeReviewPrompt />
     </GradientBackground>
   );
 }
@@ -561,7 +561,6 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingVertical: 6,
   },
-  taskText: { fontFamily: "DMSans_500Medium", fontSize: 18 },
   tag: { paddingHorizontal: 4, paddingVertical: 1, borderRadius: 2 },
   tagText: { fontFamily: "DMSans_500Medium", fontSize: 10, color: "white" },
   subRow: {
@@ -571,8 +570,6 @@ const styles = StyleSheet.create({
     marginLeft: 30,
     minHeight: 30,
   },
-  subText: { fontFamily: "DMSans_500Medium", fontSize: 14, flex: 1 },
-  struck: { textDecorationLine: "line-through", opacity: 0.55 },
   error: {
     padding: 14,
     backgroundColor: "#FFF0FA",

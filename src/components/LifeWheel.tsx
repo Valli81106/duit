@@ -2,7 +2,7 @@ import React from "react";
 import Svg, { Path, Text as SvgText, TSpan } from "react-native-svg";
 import { LifeSection } from "../storage/profile";
 const CENTER = 220,
-  RADIUS = 140;
+  RADIUS = 170;
 function point(radius: number, angle: number) {
   return {
     x: CENTER + radius * Math.cos(angle),
@@ -35,7 +35,8 @@ export function LifeWheel({
     >
       {sections.map((section, index) => {
         const start = -Math.PI / 2 + index * angle,
-          label = point(RADIUS + 35, start + angle / 2);
+          label = point(RADIUS + 25, start + angle / 2);
+        label.x = Math.max(50, Math.min(390, label.x));
         const words = section.name.trim() || `Section ${index + 1}`;
         const split =
           words.length > 14

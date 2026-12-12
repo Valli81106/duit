@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { loadDraft, ONBOARDING_KEY } from "./setup";
 import { withStorageLock } from "./maintenance";
+import { dateKey } from "../utils/date";
+import { normalizeDay } from "../journal/dates";
 export type YearPlan = { year: number; theme: string; goals: string[] };
 export async function getYearPlan(): Promise<YearPlan> {
   const [draft, theme, goals] = await Promise.all([
@@ -118,7 +120,7 @@ export function nextReviewDate(review: LifeReview): Date {
   const date = new Date(review.reviewedOn);
   const day = date.getDate();
   date.setDate(1);
-  date.setMonth(date.getMonth() + 3);
+  date.setMonth(date.getMonth() + 1);
   date.setDate(
     Math.min(
       day,
@@ -126,4 +128,32 @@ export function nextReviewDate(review: LifeReview): Date {
     ),
   );
   return date;
+}
+
+export async function getWheelReviewDue(
+  now = new Date(),
+): Promise<LifeReview | null> {
+  const latest = (await getLifeReviews()).at(-1);
+  if (
+    !latest ||
+    normalizeDay(dateKey(nextReviewDate(latest))) > normalizeDay(dateKey(now))
+  )
+    return null;
+  const raw = await AsyncStorage.getItem("duit_life_prompt");
+  const dismissed = raw ? JSON.parse(raw) : null;
+  return dismissed?.id === latest.id &&
+    dismissed.day === normalizeDay(dateKey(now))
+    ? null
+    : latest;
+}
+export function dismissWheelReviewPrompt(
+  id: string,
+  now = new Date(),
+): Promise<void> {
+  return withStorageLock(() =>
+    AsyncStorage.setItem(
+      "duit_life_prompt",
+      JSON.stringify({ id, day: normalizeDay(dateKey(now)) }),
+    ),
+  );
 }

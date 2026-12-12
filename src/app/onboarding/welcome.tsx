@@ -204,7 +204,9 @@ export default function WelcomeScreen() {
     }
     if (
       step === 3 &&
-      data.habits.some((habit) => habit.name.trim() && !habit.days.length)
+      data.habits
+        .slice(0, 3)
+        .some((habit) => habit.name.trim() && !habit.days.length)
     ) {
       setError(
         "Choose at least one weekday for each habit, or clear it to skip.",
@@ -543,7 +545,7 @@ export default function WelcomeScreen() {
             )}
             {step === 3 && (
               <View style={styles.form}>
-                {data.habits.map((habit, index) => (
+                {data.habits.slice(0, 3).map((habit, index) => (
                   <View key={habit.id} style={styles.habit}>
                     <Field
                       label={`Habit ${index + 1}`}
@@ -588,6 +590,7 @@ export default function WelcomeScreen() {
                             styles.weekday,
                             habit.days.includes(dayIndex) && {
                               backgroundColor: palette.pink,
+                              borderColor: palette.pink,
                             },
                           ]}
                         >
@@ -598,7 +601,8 @@ export default function WelcomeScreen() {
                   </View>
                 ))}
                 <Text style={styles.helper}>
-                  Choose days for each habit. Leave unused habits blank.
+                  Choose up to 3 habits and their days. Leave them blank to
+                  skip. You can add more from Home later.
                 </Text>
               </View>
             )}
@@ -738,11 +742,14 @@ const styles = StyleSheet.create({
   habit: { marginBottom: 18 },
   weekdays: {
     flexDirection: "row",
+    gap: 4,
     marginTop: 6,
     justifyContent: "space-between",
     maxWidth: 290,
   },
   weekday: {
+    borderWidth: 1.5,
+    borderColor: "#FFFFFFB3",
     minHeight: 44,
     flex: 1,
     borderRadius: 24,

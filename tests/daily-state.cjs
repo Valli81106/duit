@@ -199,7 +199,23 @@ function load(file) {
   assert.equal(reviews.length, 2);
   assert.equal(reviews[0].sections[0].score, 7);
   assert.equal(reviews[1].sections[0].score, 9);
-  assert.equal(profile.nextReviewDate(reviews[0]).getMonth(), 2);
+  assert.equal(profile.nextReviewDate(reviews[0]).getMonth(), 0);
+  assert.equal(
+    profile.nextReviewDate(reviews[1]).getDate(),
+    30,
+    "March 31 clamps to April 30",
+  );
+  assert.equal(await profile.getWheelReviewDue(new Date(2027, 3, 29)), null);
+  assert.equal(
+    (await profile.getWheelReviewDue(new Date(2027, 4, 1))).id,
+    "second",
+  );
+  await profile.dismissWheelReviewPrompt("second", new Date(2027, 4, 1));
+  assert.equal(await profile.getWheelReviewDue(new Date(2027, 4, 1, 23)), null);
+  assert.equal(
+    (await profile.getWheelReviewDue(new Date(2027, 4, 2))).id,
+    "second",
+  );
   await assert.rejects(
     profile.saveLifeReview({
       id: "bad",

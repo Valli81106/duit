@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Pencil from "lucide-react-native/icons/pencil";
@@ -20,6 +20,8 @@ import Minus from "lucide-react-native/icons/minus";
 import X from "lucide-react-native/icons/x";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
+import Flame from "lucide-react-native/icons/flame";
+import ListChecks from "lucide-react-native/icons/list-checks";
 import Logo from "../../assets/branding/duitlogo.svg";
 import { GradientBackground, palette } from "./GradientBackground";
 import { LifeWheel } from "./LifeWheel";
@@ -41,6 +43,8 @@ import { getCompletedTaskCount } from "../storage/taskLedger";
 import { makeId } from "../storage/tasks";
 
 export default function ProfileScreen() {
+  const { reviewWheel } = useLocalSearchParams<{ reviewWheel?: string }>();
+  const prompted = useRef<string | undefined>(undefined);
   const [plan, setPlan] = useState<YearPlan | null>(null);
   const [reviews, setReviews] = useState<LifeReview[]>([]);
   const [selected, setSelected] = useState(0);
@@ -108,6 +112,12 @@ export default function ProfileScreen() {
     );
     setSaveError("");
   };
+  useEffect(() => {
+    if (!loading && !error && reviewWheel && prompted.current !== reviewWheel) {
+      prompted.current = reviewWheel;
+      editWheel();
+    }
+  }, [loading, error, reviewWheel]);
   const save = async () => {
     if (locked.current) return;
     locked.current = true;
@@ -228,12 +238,34 @@ export default function ProfileScreen() {
               </View>
               <View style={styles.stats}>
                 <View style={[styles.stat, { backgroundColor: "#76DB86" }]}>
-                  <Text style={styles.number}>{stats.streak}</Text>
+                  <View style={styles.numberRow}>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={styles.number}
+                    >
+                      {stats.streak}
+                    </Text>
+                    <Flame
+                      size={29}
+                      color="#A73713"
+                      fill="#FFAE37"
+                      strokeWidth={2.5}
+                    />
+                  </View>
                   <Text style={styles.statLabel}>day longest{"\n"}streak</Text>
-                  <Text style={styles.statHint}>At least one habit a day</Text>
                 </View>
                 <View style={[styles.stat, { backgroundColor: palette.pink }]}>
-                  <Text style={styles.number}>{stats.tasks}</Text>
+                  <View style={styles.numberRow}>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={styles.number}
+                    >
+                      {stats.tasks}
+                    </Text>
+                    <ListChecks size={29} color="#39162E" strokeWidth={2.5} />
+                  </View>
                   <Text style={styles.statLabel}>tasks{"\n"}completed</Text>
                 </View>
               </View>
@@ -332,7 +364,7 @@ export default function ProfileScreen() {
                     ]}
                   >
                     {next <= new Date()
-                      ? "Your three-month review is due."
+                      ? "Your monthly review is due."
                       : `Next check-in: ${next.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
                     {"\n"}You can review sooner. Every version is kept.
                   </Text>
@@ -672,9 +704,14 @@ const styles = StyleSheet.create({
   },
   stats: { flexDirection: "row", gap: 20, paddingHorizontal: 12 },
   stat: { flex: 1, borderRadius: 14, padding: 18 },
-  number: { fontFamily: "DMSans_500Medium", fontSize: 48, color: "black" },
+  numberRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  number: {
+    fontFamily: "DMSans_500Medium",
+    fontSize: 48,
+    color: "black",
+    flexShrink: 1,
+  },
   statLabel: { fontFamily: "DMSans_500Medium", fontSize: 18, lineHeight: 23 },
-  statHint: { fontFamily: "DMSans_400Regular", fontSize: 11, marginTop: 8 },
   wheelCard: { padding: 14, borderRadius: 24, backgroundColor: "#FFFFFF75" },
   wheel: { width: "100%", aspectRatio: 1 },
   historyRow: {

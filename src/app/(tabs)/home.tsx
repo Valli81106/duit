@@ -12,22 +12,18 @@ import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Plus from "lucide-react-native/icons/plus";
 import Circle from "lucide-react-native/icons/circle";
-import CircleCheck from "lucide-react-native/icons/circle-check";
+import Check from "lucide-react-native/icons/check";
 import Svg, { Circle as SvgCircle } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import { getName } from "../../storage/onboarding";
-import {
-  getTasks,
-  saveTasks,
-  toggleTask,
-  toggleSubTask,
-} from "../../storage/tasks";
+import { toggleTask, toggleSubTask } from "../../storage/tasks";
 import {
   DailyHabits,
   getHabits,
   getWeekHabits,
   saveHabitProgress,
   saveHabits,
+  getLongestHabitStreak,
 } from "../../storage/habits";
 import { Habit } from "../../storage/setup";
 import { Task } from "../../types";
@@ -39,7 +35,14 @@ import {
 import { TaskSheet } from "../../components/TaskSheet";
 import { HabitRow } from "../../components/HabitRow";
 import { DeletePrompt } from "../../components/DeletePrompt";
-import { saveTaggedTasks } from "../../storage/tags";
+import { TaskText } from "../../components/TaskText";
+import { LifeReviewPrompt } from "../../components/LifeReviewPrompt";
+import { StreakIcon } from "../../components/StreakIcon";
+import {
+  getDailyTasks as getTasks,
+  saveDailyTasks as saveTasks,
+} from "../../storage/taskLedger";
+import { dailyQuote } from "../../utils/quote";
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 function CompletionRing({ tasks }: { tasks: Task[] }) {
   const completed = tasks.filter((task) => task.done).length;
@@ -80,6 +83,7 @@ export default function HomeScreen() {
   const day = dateKey(today);
   const dates = weekOf(today);
   const [name, setName] = useState("there");
+  const [longestStreak, setLongestStreak] = useState<number | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [week, setWeek] = useState<Record<string, DailyHabits>>({});
@@ -101,14 +105,17 @@ export default function HomeScreen() {
     setLoading(true);
     setError("");
     try {
-      const [savedName, savedTasks, savedHabits] = await Promise.all([
-        getName(),
-        getTasks(day),
-        getHabits(),
-      ]);
+      const [savedName, savedTasks, savedHabits, savedStreak] =
+        await Promise.all([
+          getName(),
+          getTasks(day),
+          getHabits(),
+          getLongestHabitStreak(),
+        ]);
       const savedWeek = await getWeekHabits(weekOf(today), savedHabits);
       if (request !== generation.current) return;
       setName(savedName);
+      setLongestStreak(savedStreak);
       setTasks(savedTasks);
       setHabits(savedHabits);
       setWeek(savedWeek);
@@ -204,6 +211,10 @@ export default function HomeScreen() {
           ...current,
           [day]: { scheduled: active, done: updated },
         }));
+        // Keep the same lifetime streak shown on Profile in sync after a swipe.
+        await getLongestHabitStreak()
+          .then(setLongestStreak)
+          .catch(() => {});
       }),
     );
   const deleteTask = (task: Task) =>
@@ -220,17 +231,29 @@ export default function HomeScreen() {
         >
           <View style={styles.header}>
             <Text style={styles.greeting}>Hi {name}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add a task"
-              disabled={loading || busy || !!error}
-              onPress={() => setEditor({ task: null, day })}
-              style={styles.plus}
-            >
-              <Plus size={23} color="black" strokeWidth={2.5} />
-            </Pressable>
+            <View style={styles.headerActions}>
+              {longestStreak !== null && (
+                <View
+                  accessible
+                  accessibilityLabel={`Longest habit streak: ${longestStreak} days`}
+                  style={styles.streakBadge}
+                >
+                  <Text style={styles.streakCount}>{longestStreak}</Text>
+                  <StreakIcon size={26} />
+                </View>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add a task or habit"
+                disabled={loading || busy || !!error}
+                onPress={() => setEditor({ task: null, day })}
+                style={styles.plus}
+              >
+                <Plus size={23} color="black" strokeWidth={2.5} />
+              </Pressable>
+            </View>
           </View>
-          <Text style={styles.quote}>nothing changes if nothing changes</Text>
+          <Text style={styles.quote}>{dailyQuote(today)}</Text>
           <View style={styles.week}>
             {streaks.map((streak) => (
               <LinearGradient
@@ -332,7 +355,11 @@ export default function HomeScreen() {
                           style={styles.check}
                         >
                           {task.done ? (
-                            <CircleCheck size={17} color="black" />
+                            <Check
+                              size={21}
+                              color="#080808"
+                              strokeWidth={3.5}
+                            />
                           ) : (
                             <Circle size={16} color="black" />
                           )}
@@ -345,14 +372,7 @@ export default function HomeScreen() {
                           onLongPress={() => deleteTask(task)}
                           style={styles.taskLabel}
                         >
-                          <Text
-                            style={[
-                              styles.taskText,
-                              task.done && styles.struck,
-                            ]}
-                          >
-                            {task.label}
-                          </Text>
+                          <TaskText text={task.label} done={task.done} />
                           {!!task.tag && (
                             <View
                               style={[
@@ -404,15 +424,15 @@ export default function HomeScreen() {
                           style={styles.subRow}
                         >
                           {sub.done ? (
-                            <CircleCheck size={12} color="black" />
+                            <Check
+                              size={16}
+                              color="#080808"
+                              strokeWidth={3.5}
+                            />
                           ) : (
                             <Circle size={11} color="black" />
                           )}
-                          <Text
-                            style={[styles.subText, sub.done && styles.struck]}
-                          >
-                            {sub.label}
-                          </Text>
+                          <TaskText text={sub.label} done={sub.done} small />
                         </Pressable>
                       ))}
                     </View>
@@ -430,13 +450,26 @@ export default function HomeScreen() {
           task={editor.task}
           day={editor.day}
           onClose={() => setEditor(null)}
+          onSaveHabit={async (habit) => {
+            await mutate(async () => {
+              const saved = await getHabits();
+              const updated = [
+                ...saved.filter((item) => item.id !== habit.id),
+                habit,
+              ];
+              const updatedWeek = await getWeekHabits(dates, updated);
+              await saveHabits(updated);
+              setHabits(updated);
+              setWeek(updatedWeek);
+            });
+          }}
           onSave={async (task) => {
             await mutate(async () => {
               const saved = await getTasks(editor.day);
               const updated = editor.task
                 ? saved.map((item) => (item.id === task.id ? task : item))
                 : [...saved, task];
-              await saveTasks(updated, editor.day);
+              await saveTasks(updated, editor.day, task);
               if (editor.day === day) setTasks(updated);
             });
           }}
@@ -463,6 +496,7 @@ export default function HomeScreen() {
             });
         }}
       />
+      <LifeReviewPrompt />
     </GradientBackground>
   );
 }
@@ -474,6 +508,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 12 },
+  streakBadge: { flexDirection: "row", alignItems: "center", gap: 2 },
+  streakCount: { fontFamily: "DMSans_700Bold", fontSize: 19, color: "#080808" },
   greeting: {
     fontFamily: "DMSans_400Regular",
     fontSize: 38,
@@ -549,7 +586,6 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingVertical: 6,
   },
-  taskText: { fontFamily: "DMSans_500Medium", fontSize: 18 },
   tag: { paddingHorizontal: 4, paddingVertical: 1, borderRadius: 2 },
   tagText: { fontFamily: "DMSans_500Medium", fontSize: 10, color: "white" },
   subRow: {
@@ -559,8 +595,6 @@ const styles = StyleSheet.create({
     marginLeft: 30,
     minHeight: 30,
   },
-  subText: { fontFamily: "DMSans_500Medium", fontSize: 14, flex: 1 },
-  struck: { textDecorationLine: "line-through", opacity: 0.55 },
   error: {
     padding: 14,
     backgroundColor: "#FFF0FA",

@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Habit, ONBOARDING_KEY } from "./setup";
 import { dateKey } from "../utils/date";
+import { normalizeDay } from "../journal/dates";
 export type DailyHabits = { scheduled: Habit[]; done: string[] };
 export async function getHabits(): Promise<Habit[]> {
   const raw = await AsyncStorage.getItem("duit_habits");
@@ -18,8 +19,10 @@ export async function getWeekHabits(
     dates.map((date, i) => {
       const key = dateKey(date);
       const saved = entries[i][1] ? JSON.parse(entries[i][1]!) : null;
-      const scheduled = habits.filter((habit) =>
-        habit.days.includes((date.getDay() + 6) % 7),
+      const scheduled = habits.filter(
+        (habit) =>
+          habit.days.includes((date.getDay() + 6) % 7) &&
+          (!habit.createdOn || habit.createdOn <= normalizeDay(key)),
       );
       // Snapshots preserve past schedules when habits are later removed.
       return [
@@ -53,16 +56,48 @@ export async function saveHabits(habits: Habit[]) {
       ONBOARDING_KEY,
       JSON.stringify({
         ...draft,
-        habits: draft.habits.map(
-          (habit: Habit) =>
-            habits.find((saved) => saved.id === habit.id) ?? {
-              ...habit,
-              name: "",
-              days: [],
-            },
-        ),
+        habits: [
+          ...draft.habits.map(
+            (habit: Habit) =>
+              habits.find((saved) => saved.id === habit.id) ?? {
+                ...habit,
+                name: "",
+                days: [],
+              },
+          ),
+          ...habits.filter(
+            (habit) =>
+              !draft.habits.some((item: Habit) => item.id === habit.id),
+          ),
+        ],
       }),
     ]);
   }
   await AsyncStorage.multiSet(pairs);
+}
+
+/** Consecutive local calendar days with at least one completed habit. */
+export async function getLongestHabitStreak(): Promise<number> {
+  const keys = (await AsyncStorage.getAllKeys()).filter((key) =>
+    key.startsWith("habit-progress-"),
+  );
+  const days = new Set<string>();
+  const today = normalizeDay(dateKey(new Date()));
+  for (const [key, value] of await AsyncStorage.multiGet(keys)) {
+    const saved = value ? JSON.parse(value) : null;
+    const done: string[] = Array.isArray(saved) ? saved : (saved?.done ?? []);
+    const day = normalizeDay(key.slice("habit-progress-".length));
+    if (done.length && day <= today) days.add(day);
+  }
+  let longest = 0,
+    streak = 0,
+    previous: string | null = null;
+  for (const day of [...days].sort()) {
+    const [y, m, d] = day.split("-").map(Number);
+    const yesterday = normalizeDay(dateKey(new Date(y, m - 1, d - 1)));
+    streak = previous === yesterday ? streak + 1 : 1;
+    longest = Math.max(longest, streak);
+    previous = day;
+  }
+  return longest;
 }

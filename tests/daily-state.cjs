@@ -21,6 +21,8 @@ const storage = {
 const cache = new Map();
 function load(file) {
   const resolved = path.resolve(file);
+  if (resolved.endsWith(".json"))
+    return JSON.parse(fs.readFileSync(resolved, "utf8"));
   if (cache.has(resolved)) return cache.get(resolved);
   const result = {};
   cache.set(resolved, result);
@@ -36,7 +38,12 @@ function load(file) {
     require: (id) =>
       id.includes("async-storage")
         ? { __esModule: true, default: storage }
-        : load(path.resolve(path.dirname(resolved), id + ".ts")),
+        : load(
+            path.resolve(
+              path.dirname(resolved),
+              id.endsWith(".json") ? id : id + ".ts",
+            ),
+          ),
   });
   return result;
 }
@@ -128,8 +135,136 @@ function load(file) {
   fail = true;
   await assert.rejects(tasks.saveTasks([], task.dateKey), /disk full/);
   assert.equal(JSON.parse(records.get("tasks-" + task.dateKey)).length, 1);
+  fail = false;
+  records.clear();
+  const ledger = load("src/storage/taskLedger.ts");
+  // Legacy tasks carry across missed days, month/year boundaries and reloads.
+  records.set(
+    "tasks-2026-12-30",
+    JSON.stringify([task, { ...checked, id: "old-completed" }]),
+  );
+  assert.equal((await ledger.getDailyTasks("2027-1-2")).length, 1);
+  const pending = (await ledger.getDailyTasks("2027-1-2"))[0];
+  assert.equal(pending.tag, "work");
+  assert.equal(pending.subTasks.length, 2);
+  await ledger.saveDailyTasks([pending], "2027-1-2", pending);
+  assert.equal((await ledger.getDailyTasks("2027-2-1")).length, 1);
+  await ledger.saveDailyTasks([tasks.toggleTask(pending)], "2027-2-1");
+  assert.equal((await ledger.getDailyTasks("2027-2-1"))[0].done, true);
+  assert.equal((await ledger.getDailyTasks("2027-2-2")).length, 0);
+  assert.equal(await ledger.getCompletedTaskCount(), 2);
+  // Unchecking does not double-count; deleting a carried task cannot resurrect it.
+  await ledger.saveDailyTasks([pending], "2027-2-1");
+  assert.equal(await ledger.getCompletedTaskCount(), 1);
+  await ledger.saveDailyTasks([], "2027-2-2");
+  assert.equal((await ledger.getDailyTasks("2027-3-1")).length, 0);
+  assert.equal((await tags.getColorTags())["#FF8A22"], "work");
+  fail = true;
+  await assert.rejects(
+    ledger.saveDailyTasks([{ ...task, id: "new" }], "2027-3-1"),
+    /disk full/,
+  );
+  fail = false;
+  assert.equal((await ledger.getDailyTasks("2027-3-1")).length, 0);
+  const profile = load("src/storage/profile.ts");
+  await profile.saveYearPlan({
+    year: 2027,
+    theme: "Create",
+    goals: ["One", "", "Two"],
+  });
+  assert.equal((await profile.getYearPlan()).goals.length, 2);
+  assert.equal(JSON.parse(records.get("duit_onboarding_v2")).theme, "Create");
+  await assert.rejects(
+    profile.saveYearPlan({
+      year: 2027,
+      theme: "Bad",
+      goals: Array(6).fill("Goal"),
+    }),
+    /five goals/,
+  );
+  assert.equal((await profile.getYearPlan()).theme, "Create");
+  const sections = profile.initialSections();
+  sections[0].score = 7;
+  await profile.saveLifeReview({
+    id: "first",
+    reviewedOn: "2026-12-31T12:00:00Z",
+    sections,
+  });
+  await profile.saveLifeReview({
+    id: "second",
+    reviewedOn: "2027-03-31T12:00:00Z",
+    sections: sections.map((s) => ({ ...s, score: 9 })),
+  });
+  const reviews = await profile.getLifeReviews();
+  assert.equal(reviews.length, 2);
+  assert.equal(reviews[0].sections[0].score, 7);
+  assert.equal(reviews[1].sections[0].score, 9);
+  assert.equal(profile.nextReviewDate(reviews[0]).getMonth(), 0);
+  assert.equal(
+    profile.nextReviewDate(reviews[1]).getDate(),
+    30,
+    "March 31 clamps to April 30",
+  );
+  assert.equal(await profile.getWheelReviewDue(new Date(2027, 3, 29)), null);
+  assert.equal(
+    (await profile.getWheelReviewDue(new Date(2027, 4, 1))).id,
+    "second",
+  );
+  await profile.dismissWheelReviewPrompt("second", new Date(2027, 4, 1));
+  assert.equal(await profile.getWheelReviewDue(new Date(2027, 4, 1, 23)), null);
+  assert.equal(
+    (await profile.getWheelReviewDue(new Date(2027, 4, 2))).id,
+    "second",
+  );
+  await assert.rejects(
+    profile.saveLifeReview({
+      id: "bad",
+      reviewedOn: "2027-04-01T12:00:00Z",
+      sections: [{ ...sections[0], score: 11 }, sections[1]],
+    }),
+    /level/,
+  );
+  assert.equal((await profile.getLifeReviews()).length, 2);
+  // A missed calendar date breaks the streak, even if later habits are deleted.
+  records.set(
+    "habit-progress-2026-1-5",
+    JSON.stringify({ done: ["h"], scheduled: [habit] }),
+  );
+  records.set("habit-progress-2026-1-6", JSON.stringify(["h"]));
+  records.set(
+    "habit-progress-2026-1-8",
+    JSON.stringify({ done: ["h"], scheduled: [] }),
+  );
+  assert.equal(await habits.getLongestHabitStreak(), 2);
+  await habits.saveHabits([
+    { ...habit, id: "new-habit", createdOn: "2027-01-01" },
+  ]);
+  assert.equal(
+    JSON.parse(records.get("duit_onboarding_v2")).habits.some(
+      (h) => h.id === "new-habit",
+    ),
+    true,
+  );
+  const past = await habits.getWeekHabits(
+    [new Date(2026, 0, 5)],
+    await habits.getHabits(),
+  );
+  assert.equal(
+    past["2026-1-5"].scheduled.some((h) => h.id === "new-habit"),
+    false,
+  );
+  const quote = load("src/utils/quote.ts");
+  const annual = Array.from({ length: 365 }, (_, i) =>
+    quote.dailyQuote(new Date(2027, 0, i + 1)),
+  );
+  assert.equal(new Set(annual.slice(0, 80)).size, 80);
+  assert.equal(
+    quote.dailyQuote(new Date(2027, 0, 1, 1)),
+    quote.dailyQuote(new Date(2027, 0, 1, 23)),
+  );
+  assert.equal(annual.every(Boolean), true);
   console.log(
-    "PASS: Monday-first dates across years, task completion propagation, tags, date isolation, habit schedule filtering, historical snapshots, deletion persistence, and failed writes",
+    "PASS: daily state, legacy task migration, carryover, completion history, deletion, failed writes, five-goal limit, wheel history, streak gaps and daily quotes",
   );
 })().catch((error) => {
   console.error(error);

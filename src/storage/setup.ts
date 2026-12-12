@@ -2,7 +2,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CalendarEvent } from "../types";
 
 export const ONBOARDING_KEY = "duit_onboarding_v2";
-export type Habit = { id: string; name: string; days: number[] };
+export type Habit = {
+  id: string;
+  name: string;
+  days: number[];
+  createdOn?: string;
+};
 export type OnboardingData = {
   name: string;
   events: CalendarEvent[];

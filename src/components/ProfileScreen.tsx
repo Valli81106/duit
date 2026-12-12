@@ -193,7 +193,7 @@ export default function ProfileScreen() {
                   style={styles.themeCard}
                 >
                   <Text style={styles.eyebrow}>
-                    This year I will · {plan?.year}
+                    This year in {plan?.year} I will
                   </Text>
                   <Text style={styles.themeText}>
                     {plan?.theme || "Choose your theme of the year"}

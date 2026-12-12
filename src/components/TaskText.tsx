@@ -66,17 +66,17 @@ export function TaskText({
 const styles = StyleSheet.create({
   wrap: { flexShrink: 1, position: "relative", maxWidth: "100%" },
   sub: { flex: 1 },
-  text: { fontFamily: "DMSans_500Medium", color: "#080808" },
-  done: { fontFamily: "DMSans_700Bold" },
+  text: { fontFamily: "DMSans_700Bold", color: "#080808" },
+  done: { fontFamily: "DMSans_400Regular", color: "#526D85" },
   fallback: {
     textDecorationLine: "line-through",
-    textDecorationColor: "#080808",
+    textDecorationColor: "#526D85",
     textDecorationStyle: "double",
   },
   strike: {
     position: "absolute",
     height: 2.5,
     borderRadius: 2,
-    backgroundColor: "#080808",
+    backgroundColor: "#526D85",
   },
 });

@@ -54,7 +54,7 @@ export function HabitRow({
         style={{ transform: [{ translateX: x }] }}
       >
         <LinearGradient
-          colors={done ? ["#0867D8", "#3358C7"] : ["#FD85DF", "#E79ADE"]}
+          colors={done ? ["#FFD1EF", "#EFD4EC"] : ["#FD85DF", "#E79ADE"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.gradient}
@@ -68,12 +68,10 @@ export function HabitRow({
             onLongPress={onDelete}
             style={styles.row}
           >
-            <Text style={[styles.name, { color: done ? "white" : "#301C35" }]}>
-              {name}
-            </Text>
+            <Text style={[styles.name, done && styles.doneName]}>{name}</Text>
             {done ? (
               <View style={styles.completed}>
-                <Check size={20} color="white" strokeWidth={3.5} />
+                <Check size={20} color="#775B74" strokeWidth={3.5} />
               </View>
             ) : (
               <ChevronsRight size={19} color="#301C35" />
@@ -89,7 +87,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: "#FFFFFF26",
+    backgroundColor: "#FFFFFF70",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -112,7 +110,12 @@ const styles = StyleSheet.create({
   name: {
     fontFamily: "DMSans_500Medium",
     fontSize: 20,
-    color: "white",
+    color: "#301C35",
     flex: 1,
+  },
+  doneName: {
+    color: "#775B74",
+    textDecorationLine: "line-through",
+    textDecorationColor: "#775B74",
   },
 });
